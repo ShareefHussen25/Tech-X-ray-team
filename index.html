@@ -1,0 +1,1996 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>محاكي عيادة الأشعة التخصصية - Shareef_Hussen | Tech X-Ray</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Cairo', sans-serif;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: #090d16;
+            color: #f8fafc;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.86);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+        }
+        #intro-splash {
+            position: fixed;
+            inset: 0;
+            z-index: 120;
+            background: radial-gradient(circle at 50% 35%, #1e293b 0%, #090d16 78%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.25rem;
+            transition: opacity 0.45s ease, transform 0.45s ease;
+        }
+        #intro-splash.hidden-splash {
+            opacity: 0;
+            transform: scale(1.04);
+            pointer-events: none;
+        }
+        @keyframes scanBeam {
+            0% { top: 8%; opacity: 0.2; }
+            50% { top: 88%; opacity: 0.95; }
+            100% { top: 8%; opacity: 0.2; }
+        }
+        .scan-line {
+            position: absolute;
+            left: 8%;
+            right: 8%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #38bdf8, #5eead4, transparent);
+            box-shadow: 0 0 14px #38bdf8;
+            animation: scanBeam 2.8s ease-in-out infinite;
+            pointer-events: none;
+        }
+        #joystick-zone {
+            position: fixed;
+            left: 1rem;
+            bottom: 1.25rem;
+            z-index: 50;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.45rem;
+        }
+        #joystick-base {
+            position: relative;
+            width: 124px;
+            height: 124px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, rgba(30, 41, 59, 0.94) 15%, rgba(15, 23, 42, 0.98) 100%);
+            border: 2px solid rgba(56, 189, 248, 0.6);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(56, 189, 248, 0.2);
+            touch-action: none;
+        }
+        #joystick-knob {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 48px;
+            height: 48px;
+            margin-left: -24px;
+            margin-top: -24px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 32% 30%, #7dd3fc, #0284c7 65%, #0c4a6e 100%);
+            border: 2px solid #e0f2fe;
+            box-shadow: 0 6px 14px rgba(2, 132, 199, 0.55);
+            pointer-events: none;
+            transition: transform 0.04s linear;
+        }
+        #exposure-flash {
+            position: fixed;
+            inset: 0;
+            z-index: 95;
+            background: rgba(224, 242, 254, 0.94);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+        #exposure-flash.active {
+            opacity: 1;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        .no-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.35);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body>
+    <div id="exposure-flash"></div>
+
+    <!-- شاشة البداية بشعار Tech X-Ray واسم Shareef_Hussen -->
+    <div id="intro-splash">
+        <div class="glass-panel relative max-w-md w-full rounded-3xl p-6 text-center overflow-hidden border border-sky-400/35">
+            <div class="scan-line"></div>
+            <div class="text-xs font-extrabold tracking-widest text-sky-400 uppercase mb-1">3D Radiology Clinic Simulator</div>
+            <div class="text-lg font-black text-amber-300 mb-4">Shareef_Hussen</div>
+
+            <div class="mx-auto w-44 h-44 rounded-3xl bg-white shadow-2xl flex flex-col items-center justify-center p-2 mb-4 border-2 border-sky-300/70">
+                <svg viewBox="0 0 220 220" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="36,24 88,24 184,166 132,166" fill="#1e3a52"/>
+                    <polygon points="36,24 62,24 114,96 88,96" fill="#2c6f82"/>
+                    <polygon points="184,24 132,24 36,166 88,166" fill="#67c3d4"/>
+                    <polygon points="184,24 158,24 106,96 132,96" fill="#3a9db3"/>
+                    <g fill="#f8fafc" stroke="#1e3a52" stroke-width="3.2" stroke-linejoin="round">
+                        <path d="M110 22 C88 22 76 36 76 54 C76 65 82 73 88 78 L88 90 L122 90 L122 78 C130 72 135 64 135 53 C135 35 125 22 110 22 Z"/>
+                        <circle cx="96" cy="54" r="7" fill="#1e3a52"/>
+                        <circle cx="118" cy="54" r="7" fill="#1e3a52"/>
+                        <path d="M107 62 L103 71 L111 71 Z" fill="#1e3a52"/>
+                        <line x1="95" y1="82" x2="117" y2="82"/>
+                        <rect x="97" y="93" width="26" height="10" rx="4" fill="#67c3d4"/>
+                        <rect x="98" y="106" width="24" height="10" rx="4" fill="#67c3d4"/>
+                        <rect x="99" y="119" width="22" height="10" rx="4" fill="#67c3d4"/>
+                        <rect x="100" y="132" width="20" height="10" rx="4" fill="#67c3d4"/>
+                        <rect x="101" y="145" width="18" height="10" rx="4" fill="#67c3d4"/>
+                        <rect x="102" y="158" width="16" height="10" rx="4" fill="#67c3d4"/>
+                    </g>
+                    <text x="110" y="194" text-anchor="middle" font-size="24" font-weight="900" fill="#1e3a52">
+                        Tech <tspan fill="#3a9db3">X-Ray</tspan>
+                    </text>
+                    <text x="110" y="211" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">
+                        Team “Tech X-ray”
+                    </text>
+                </svg>
+            </div>
+
+            <p class="text-xs text-slate-300 leading-relaxed mb-5">
+                محاكاة إكلينيكية متكاملة للتصوير الشعاعي ثلاثي الأبعاد: الاستقبال، ضبط الوضعيات التشريحية، تحريك التيوب والكلوميشن، والعمل من غرفة التحكم.
+            </p>
+            <button onclick="enterSimulation()" class="w-full py-3 rounded-2xl bg-gradient-to-l from-sky-500 to-teal-400 hover:from-sky-400 hover:to-teal-300 text-slate-950 font-black text-sm shadow-lg shadow-sky-500/30 transition transform active:scale-95">
+                🚀 دخول المحاكاة الآن
+            </button>
+        </div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <!-- الشريط العلوي -->
+    <header class="fixed top-2.5 inset-x-2.5 z-40 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto">
+            <button onclick="switchRoom('waiting')" id="room-btn-waiting" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-sky-500 text-slate-950 transition">
+                🛋️ الانتظار
+            </button>
+            <button onclick="switchRoom('xray')" id="room-btn-xray" class="px-3 py-1.5 rounded-xl text-xs font-extrabold text-slate-200 hover:bg-slate-800 transition">
+                ☢️ غرفة الأشعة
+            </button>
+            <button onclick="switchRoom('control')" id="room-btn-control" class="px-3 py-1.5 rounded-xl text-xs font-extrabold text-slate-200 hover:bg-slate-800 transition">
+                🖥️ غرفة التحكم
+            </button>
+        </div>
+
+        <div class="glass-panel rounded-2xl px-2.5 py-1.5 flex items-center gap-1.5 pointer-events-auto">
+            <button onclick="toggleAppFullscreen()" id="fs-toggle-btn" class="px-2.5 py-1 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-400/30 transition">
+                ⛶ ملء الشاشة
+            </button>
+            <button onclick="toggleThirdPersonCamera()" id="btn-third-person" class="px-2.5 py-1 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 transition">
+                👁️ منظور ثالث
+            </button>
+            <div id="radiation-badge" class="px-2.5 py-1 rounded-xl text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                🟢 آمن
+            </div>
+        </div>
+    </header>
+
+    <!-- شريط الحالة -->
+    <div class="fixed top-14 inset-x-3 z-30 flex justify-center pointer-events-none">
+        <div id="status-banner" class="glass-panel rounded-2xl px-4 py-2 text-xs sm:text-sm font-bold text-sky-200 text-center max-w-2xl border border-sky-400/25">
+            مرحباً بك في محاكي الأشعة — اضغط "دخول المحاكاة الآن" للبدء.
+        </div>
+    </div>
+
+    <!-- زر إظهار/إخفاء لوحة التحكم -->
+    <button onclick="toggleControlPanel()" id="toggle-panel-btn" class="fixed right-2.5 top-28 z-40 glass-panel px-3 py-2 rounded-2xl text-xs font-black text-sky-300 hover:bg-slate-800 transition">
+        🎛️ التحكم
+    </button>
+
+    <!-- لوحة التحكم الجانبية -->
+    <aside id="control-panel" class="fixed right-2.5 top-40 bottom-3 w-72 sm:w-80 max-w-[92vw] z-30 glass-panel rounded-3xl p-3 overflow-y-auto no-scrollbar space-y-3 transition-transform duration-300">
+        <!-- 1. الحركة والمنظور -->
+        <div class="bg-slate-900/80 rounded-2xl p-2.5 space-y-2 border border-slate-800">
+            <div class="text-[11px] font-black text-sky-300">1. الحركة والمنظور (360° Joystick)</div>
+            <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+                <button onclick="activateJoystick('tech')" class="py-2 px-2 rounded-xl bg-sky-600/85 hover:bg-sky-500 text-white transition">
+                    🕹️ تحريك التقني
+                </button>
+                <button onclick="activateJoystick('patient')" class="py-2 px-2 rounded-xl bg-teal-600/85 hover:bg-teal-500 text-white transition">
+                    🕹️ تحريك المريض
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. الوضعيات التشريحية للمريض (25 حالة إكلينيكية) -->
+        <div class="bg-slate-900/80 rounded-2xl p-2.5 space-y-2 border border-slate-800">
+            <div class="text-[11px] font-black text-amber-300">2. الوضعية التشريحية (25 حالة)</div>
+            <select id="view-select" onchange="onViewSelectChange(this.value)" class="w-full rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white px-2.5 py-2 focus:outline-none focus:border-sky-400">
+                <option value="chest_pa">1. الصدر خلفي-أمامي (Chest PA - وقوف أمام الستاند)</option>
+                <option value="chest_ap">2. الصدر أمامي-خلفي (Chest AP - وقوف أمام الستاند)</option>
+                <option value="chest_lat">3. الصدر جانبي (Chest Lateral - وقوف أمام الستاند)</option>
+                <option value="chest_decubitus">4. الصدر استلقاء جانبي (Chest Decubitus - تيبل)</option>
+                <option value="abd_supine">5. البطن استلقاء ظهري (Abdomen Supine - تيبل)</option>
+                <option value="abd_erect">6. البطن وقوف منتصب (Abdomen Erect - أمام الستاند)</option>
+                <option value="kub_view">7. الكلى والحالب والمثانة (KUB - تيبل)</option>
+                <option value="pelvis_ap">8. الحوض أمامي (Pelvis AP - تيبل)</option>
+                <option value="hip_ap">9. مفصل الورك (Hip AP - تيبل)</option>
+                <option value="femur_ap">10. عظم الفخذ (Femur AP/Lat - تيبل)</option>
+                <option value="knee_ap">11. الركبة أمامي (Knee AP - تيبل)</option>
+                <option value="knee_lat">12. الركبة جانبي (Knee Lateral - تيبل)</option>
+                <option value="tibia_fibula">13. الساق قصبة وشظية (Tibia/Fibula - تيبل)</option>
+                <option value="ankle_ap">14. الكاحل أمامي-خلفي (Ankle AP - تيبل)</option>
+                <option value="foot_dp">15. القدم ظهري-أخمصي (Foot DP - تيبل)</option>
+                <option value="calcaneus_ax">16. عظم العقب (Calcaneus Axial - تيبل)</option>
+                <option value="hand_pa">17. اليد راحي-ظهري (Hand PA - تيبل)</option>
+                <option value="wrist_pa">18. مفصل الرسغ (Wrist PA/Lat - تيبل)</option>
+                <option value="forearm_ap">19. الساعد (Forearm AP/Lat - تيبل)</option>
+                <option value="elbow_ap">20. مفصل الكوع (Elbow AP/Lat - تيبل)</option>
+                <option value="humerus_ap">21. عظم العضد (Humerus AP - تيبل)</option>
+                <option value="shoulder_ap">22. مفصل الكتف (Shoulder AP - وقوف أمام الستاند)</option>
+                <option value="clavicle_ap">23. عظم الترقوة (Clavicle AP - وقوف أمام الستاند)</option>
+                <option value="c_spine_ap">24. العمود الفقري العنقي (Cervical Spine - أمام الستاند)</option>
+                <option value="l_spine_ap">25. العمود الفقري القطني (Lumbar Spine - تيبل)</option>
+            </select>
+        </div>
+
+        <!-- 3. تحريك وتدوير التيوب والكلوميشن -->
+        <div class="bg-slate-900/80 rounded-2xl p-2.5 space-y-2 border border-slate-800">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-black text-purple-300">3. التيوب والدوران والكلوميشن</span>
+                <span id="tube-readout" class="text-[10px] font-mono text-cyan-300 bg-slate-800 px-2 py-0.5 rounded-lg">SID 100cm | 0°</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1 text-[11px] font-bold">
+                <button onclick="nudgeTube('up')" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">⬆️ أعلى</button>
+                <button onclick="nudgeTube('forward')" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">⏩ أمام</button>
+                <button onclick="nudgeTube('down')" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">⬇️ أسفل</button>
+                <button onclick="nudgeTube('left')" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">⬅️ يسار</button>
+                <button onclick="nudgeTube('reset')" class="py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-sky-200">🎯 وسط</button>
+                <button onclick="nudgeTube('right')" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">➡️ يمين</button>
+                <button onclick="nudgeTube('back')" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">⏪ خلف</button>
+                <button onclick="rotateTube(-12)" class="py-1.5 rounded-lg bg-purple-900/75 hover:bg-purple-800 text-purple-200">↺ تدوير -</button>
+                <button onclick="rotateTube(12)" class="py-1.5 rounded-lg bg-purple-900/75 hover:bg-purple-800 text-purple-200">↻ تدوير +</button>
+            </div>
+            <div class="space-y-1 text-[11px] pt-1">
+                <div class="flex justify-between"><span>الكلوميشن (Collimation):</span><span id="col-val" class="font-mono font-bold text-purple-300">24×24 cm</span></div>
+                <input id="col-slider" type="range" min="8" max="40" value="24" oninput="onParamChange()" class="w-full accent-purple-400">
+            </div>
+        </div>
+
+        <!-- 4. تعليمات ومساعدة التقني للمريض -->
+        <div class="bg-slate-900/80 rounded-2xl p-2.5 space-y-1.5 border border-slate-800">
+            <div class="text-[11px] font-black text-emerald-300">4. تعليمات ومساعدة التقني للمريض</div>
+            <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+                <button onclick="coachPatientAction('stand')" class="py-1.5 px-2 rounded-xl bg-emerald-900/75 hover:bg-emerald-800 text-emerald-200 transition">
+                    🧍 الوقوف منتصباً
+                </button>
+                <button onclick="coachPatientAction('lie')" class="py-1.5 px-2 rounded-xl bg-teal-900/75 hover:bg-teal-800 text-teal-200 transition">
+                    🛏️ الاستلقاء بالوضعية
+                </button>
+                <button onclick="coachPatientAction('breath')" class="py-1.5 px-2 rounded-xl bg-sky-900/75 hover:bg-sky-800 text-sky-200 transition">
+                    😮‍💨 خذ نفساً واثبت
+                </button>
+                <button onclick="coachPatientAction('still')" class="py-1.5 px-2 rounded-xl bg-indigo-900/75 hover:bg-indigo-800 text-indigo-200 transition">
+                    ✋ ابقَ ثابتاً تماماً
+                </button>
+            </div>
+        </div>
+
+        <!-- 5. الوقاية، الباب، والأرشيف (PC1) -->
+        <div class="bg-slate-900/80 rounded-2xl p-2.5 space-y-2 border border-slate-800">
+            <div class="text-[11px] font-black text-cyan-300">5. الوقاية، الباب، واعتماد PC1</div>
+            <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+                <button onclick="toggleLeadApron()" id="btn-apron" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+                    🦺 درع الرصاص: إيقاف
+                </button>
+                <button onclick="toggleControlDoor()" id="btn-door" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+                    🚪 باب التحكم: مغلق
+                </button>
+                <button onclick="archiveCurrentPatient()" id="btn-archive" class="py-2 rounded-xl bg-amber-600/85 hover:bg-amber-500 text-white transition">
+                    🗂️ Archived اعتماد
+                </button>
+                <button onclick="nextPatientCase()" class="py-2 rounded-xl bg-blue-600/85 hover:bg-blue-500 text-white transition">
+                    ⏭️ الحالة التالية
+                </button>
+            </div>
+            <div class="space-y-1 pt-1">
+                <label class="block text-[10px] text-slate-300 font-bold">تعديل بيانات المريض والتشخيص (PC1):</label>
+                <input id="edit-patient-name" type="text" oninput="onPatientDataEdit()" placeholder="اسم المريض" class="w-full rounded-lg bg-slate-800 border border-slate-700 text-[11px] text-white px-2 py-1 focus:outline-none focus:border-sky-400">
+                <input id="edit-patient-diag" type="text" oninput="onPatientDataEdit()" placeholder="التشخيص السريري" class="w-full rounded-lg bg-slate-800 border border-slate-700 text-[11px] text-white px-2 py-1 focus:outline-none focus:border-sky-400">
+            </div>
+        </div>
+
+        <!-- 6. لوحة التعريض الجدارية (kVp / mAs / READY / EXPOSING) -->
+        <div class="bg-slate-900/80 rounded-2xl p-2.5 space-y-2 border border-slate-800">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-black text-rose-300">6. لوحة التعريض (kVp / mAs)</span>
+                <button onclick="toggleExposureMode()" id="btn-exp-mode" class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-sky-500/20 text-sky-300 border border-sky-400/30">
+                    وضع: أوتوماتيك
+                </button>
+            </div>
+            <div class="space-y-1 text-[11px]">
+                <div class="flex justify-between"><span>الجهد (kVp):</span><span id="kvp-val" class="font-mono font-bold text-sky-300">115 kVp</span></div>
+                <input id="kvp-slider" type="range" min="40" max="135" value="115" oninput="onParamChange()" class="w-full accent-sky-400">
+                <div class="flex justify-between"><span>التيار والزمن (mAs):</span><span id="mas-val" class="font-mono font-bold text-teal-300">4 mAs</span></div>
+                <input id="mas-slider" type="range" min="1" max="100" value="4" oninput="onParamChange()" class="w-full accent-teal-400">
+            </div>
+            <button onclick="triggerExposure()" id="btn-expose" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-white font-black text-xs shadow-lg transition">
+                🟢 READY / إطلاق EXPOSING
+            </button>
+        </div>
+
+        <!-- بطاقة الاستقبال والتحقق -->
+        <div id="reception-card" class="bg-slate-900/85 rounded-2xl p-2.5 space-y-2 border border-sky-400/30">
+            <div class="text-[11px] font-black text-sky-300">📋 بطاقة الاستقبال والتحقق</div>
+            <div id="patient-info-box" class="text-[11px] text-slate-200 leading-relaxed bg-slate-950/75 p-2 rounded-xl border border-slate-800"></div>
+            <label class="flex items-center gap-2 text-[11px] font-bold text-amber-200 cursor-pointer">
+                <input type="checkbox" id="chk-id" class="accent-sky-400 rounded">
+                <span>تم التحقق من هوية المريض وطلب الفحص</span>
+            </label>
+            <label class="flex items-center gap-2 text-[11px] font-bold text-amber-200 cursor-pointer">
+                <input type="checkbox" id="chk-metal" class="accent-sky-400 rounded">
+                <span>تم إزالة المعادن والوقاية الإشعاعية</span>
+            </label>
+            <button onclick="completeWelcome()" class="w-full py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs transition">
+                ✅ Done Welcome (إدخال المريض)
+            </button>
+        </div>
+
+        <!-- معاينة الصورة الشعاعية -->
+        <div class="bg-slate-900/80 rounded-2xl p-2.5 space-y-1.5 border border-slate-800">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-black text-cyan-300">🩻 الصورة الشعاعية (PC2 / PACS)</span>
+                <span id="image-quality-badge" class="text-[10px] font-bold text-slate-400">بانتظار التصوير</span>
+            </div>
+            <canvas id="xray-result-canvas" width="320" height="220" class="w-full rounded-xl bg-black border border-slate-700"></canvas>
+        </div>
+    </aside>
+
+    <!-- قير الحركة 360 درجة -->
+    <div id="joystick-zone">
+        <div class="glass-panel px-2.5 py-1 rounded-full flex items-center gap-2 text-[11px] font-extrabold">
+            <span id="joystick-label" class="text-sky-300">تحريك التقني 360°</span>
+            <button onclick="hideJoystick()" class="text-rose-400 hover:text-rose-300 font-black px-1" title="إخفاء القير">✕</button>
+        </div>
+        <div id="joystick-base">
+            <div id="joystick-knob"></div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 25 حالة إكلينيكية ووضعيات تشريحية ====================
+        const PATIENTS_DB = [
+            { name: "أحمد محمود منصور", age: 34, gender: "ذكر", viewId: "chest_pa", diagnosis: "سعال جاف وضيق تنفس خفيف منذ 4 أيام" },
+            { name: "سارة خالد العتيبي", age: 27, gender: "أنثى", viewId: "abd_erect", diagnosis: "آلام بطنية حادة لتقييم مستويات الغازات والسوائل" },
+            { name: "يوسف إبراهيم حسن", age: 45, gender: "ذكر", viewId: "l_spine_ap", diagnosis: "ألم أسفل الظهر ممتد للطرف السفلي" },
+            { name: "ليلى عمر الشامي", age: 22, gender: "أنثى", viewId: "hand_pa", diagnosis: "سقوط على راحة اليد اليمنى وتورم الأصابع" },
+            { name: "عمر طارق النابلسي", age: 39, gender: "ذكر", viewId: "knee_ap", diagnosis: "إصابة الركبة اليسرى أثناء الجري" },
+            { name: "منى سمير الخطيب", age: 31, gender: "أنثى", viewId: "chest_ap", diagnosis: "متابعة رئوية سريرية" },
+            { name: "خالد وليد الداوود", age: 52, gender: "ذكر", viewId: "chest_lat", diagnosis: "تقييم الحيز الصدري والقلب جانبياً" },
+            { name: "نور هاني المصري", age: 29, gender: "أنثى", viewId: "chest_decubitus", diagnosis: "تحري انصباب جنبي حر" },
+            { name: "رامي فؤاد الحوراني", age: 41, gender: "ذكر", viewId: "abd_supine", diagnosis: "آلام بطنية عامة وتقييم الأمعاء" },
+            { name: "هدى كريم الزعبي", age: 36, gender: "أنثى", viewId: "kub_view", diagnosis: "مغص كلوي وتقييم المسالك البولية" },
+            { name: "سامر جاد الكردي", age: 48, gender: "ذكر", viewId: "pelvis_ap", diagnosis: "ألم في منطقة الحوض بعد ارتطام" },
+            { name: "دينا مازن العلي", age: 64, gender: "أنثى", viewId: "hip_ap", diagnosis: "ألم مفصل الورك وتقييم العظام" },
+            { name: "طارق زياد السالم", age: 25, gender: "ذكر", viewId: "femur_ap", diagnosis: "ألم منتصف عظم الفخذ الأيمن" },
+            { name: "رنا عادل القاسم", age: 33, gender: "أنثى", viewId: "knee_lat", diagnosis: "تقييم الرضفة ومفصل الركبة جانبياً" },
+            { name: "باسل نادر الحلبي", age: 29, gender: "ذكر", viewId: "tibia_fibula", diagnosis: "ألم قصبة الساق بعد مجهود بدني" },
+            { name: "مريم حسام الجمال", age: 24, gender: "أنثى", viewId: "ankle_ap", diagnosis: "التواء الكاحل وتورم الكعب" },
+            { name: "فادي سعيد عودة", age: 37, gender: "ذكر", viewId: "foot_dp", diagnosis: "ألم مشط القدم بعد سقوط جسم ثقيل" },
+            { name: "سلمى رائد صبري", age: 44, gender: "أنثى", viewId: "calcaneus_ax", diagnosis: "ألم كعب القدم عند الوقوف صباحاً" },
+            { name: "كريم لؤي بدر", age: 19, gender: "ذكر", viewId: "wrist_pa", diagnosis: "ألم الرسغ بعد السقوط على اليد" },
+            { name: "آلاء محمود غانم", age: 28, gender: "أنثى", viewId: "forearm_ap", diagnosis: "ألم الساعد الأيسر" },
+            { name: "حازم أيمن نصار", age: 35, gender: "ذكر", viewId: "elbow_ap", diagnosis: "تصلب وألم خفيف في مفصل الكوع" },
+            { name: "جنى عماد شحادة", age: 42, gender: "أنثى", viewId: "humerus_ap", diagnosis: "ألم أعلى الذراع" },
+            { name: "مجد باسم توما", age: 47, gender: "ذكر", viewId: "shoulder_ap", diagnosis: "تحدد حركة مفصل الكتف" },
+            { name: "لينا فراس عبيد", age: 21, gender: "أنثى", viewId: "clavicle_ap", diagnosis: "ألم عظم الترقوة بعد اصطدام" },
+            { name: "وائل نبيل مرعي", age: 50, gender: "ذكر", viewId: "c_spine_ap", diagnosis: "تيبس وألم في الرقبة" }
+        ];
+
+        const VIEW_SPECS = {
+            chest_pa:        { label: "Chest PA",        mode: "stand", kvp: 115, mas: 4,  col: 28 },
+            chest_ap:        { label: "Chest AP",        mode: "stand", kvp: 110, mas: 5,  col: 28 },
+            chest_lat:       { label: "Chest Lateral",   mode: "stand", kvp: 120, mas: 10, col: 26 },
+            chest_decubitus: { label: "Chest Decubitus", mode: "lie",   kvp: 112, mas: 6,  col: 28 },
+            abd_supine:      { label: "Abd Supine",      mode: "lie",   kvp: 78,  mas: 20, col: 30 },
+            abd_erect:       { label: "Abd Erect",       mode: "stand", kvp: 82,  mas: 24, col: 30 },
+            kub_view:        { label: "KUB View",        mode: "lie",   kvp: 76,  mas: 22, col: 28 },
+            pelvis_ap:       { label: "Pelvis AP",       mode: "lie",   kvp: 80,  mas: 25, col: 32 },
+            hip_ap:          { label: "Hip AP",          mode: "lie",   kvp: 75,  mas: 18, col: 20 },
+            femur_ap:        { label: "Femur AP",        mode: "lie",   kvp: 70,  mas: 14, col: 18 },
+            knee_ap:         { label: "Knee AP",         mode: "lie",   kvp: 62,  mas: 9,  col: 16 },
+            knee_lat:        { label: "Knee Lateral",    mode: "lie",   kvp: 62,  mas: 9,  col: 16 },
+            tibia_fibula:    { label: "Tibia/Fibula",    mode: "lie",   kvp: 60,  mas: 8,  col: 16 },
+            ankle_ap:        { label: "Ankle AP",        mode: "lie",   kvp: 56,  mas: 6,  col: 14 },
+            foot_dp:         { label: "Foot DP",         mode: "lie",   kvp: 54,  mas: 5,  col: 14 },
+            calcaneus_ax:    { label: "Calcaneus Axial", mode: "lie",   kvp: 58,  mas: 7,  col: 14 },
+            hand_pa:         { label: "Hand PA",         mode: "lie",   kvp: 50,  mas: 4,  col: 12 },
+            wrist_pa:        { label: "Wrist PA",        mode: "lie",   kvp: 52,  mas: 5,  col: 12 },
+            forearm_ap:      { label: "Forearm AP",      mode: "lie",   kvp: 56,  mas: 6,  col: 14 },
+            elbow_ap:        { label: "Elbow AP",        mode: "lie",   kvp: 58,  mas: 7,  col: 14 },
+            humerus_ap:      { label: "Humerus AP",      mode: "lie",   kvp: 64,  mas: 10, col: 16 },
+            shoulder_ap:     { label: "Shoulder AP",     mode: "stand", kvp: 72,  mas: 14, col: 18 },
+            clavicle_ap:     { label: "Clavicle AP",     mode: "stand", kvp: 66,  mas: 10, col: 16 },
+            c_spine_ap:      { label: "Cervical Spine",  mode: "stand", kvp: 68,  mas: 12, col: 16 },
+            l_spine_ap:      { label: "Lumbar Spine",    mode: "lie",   kvp: 85,  mas: 28, col: 22 }
+        };
+
+        // ==================== حالة المحاكاة ====================
+        const state = {
+            started: false,
+            welcomeCompleted: false,
+            patientIndex: 0,
+            currentRoom: 'waiting',
+            currentViewId: 'chest_pa',
+            kvp: 115,
+            mas: 4,
+            collimationCm: 28,
+            exposureAuto: true,
+            exposureReady: false,
+            hasExposed: false,
+            leadApronOn: false,
+            controlDoorOpen: false,
+            archived: false,
+            thirdPerson: false,
+            activeJoystickTarget: null,
+            panelOpen: true
+        };
+
+        let scene, camera, renderer;
+        let techGroup, techLegL, techLegR, techArmL, techArmR, leadApronMesh;
+        let patientGroup, patientBodyPivot;
+        let tubeGroup, tubeYawPivot, tubePitchPivot, tubeScreenTex, tubeScreenCanvas, lightFieldMesh;
+        let pc1Canvas, pc1Tex, pc2Canvas, pc2Tex;
+        let controlDoorPivot;
+        let walkCycleTime = 0;
+
+        const techTarget = { pos: new THREE.Vector3(-1.6, 0, 5.4), rotY: 0.3 };
+        const patientTarget = { pos: new THREE.Vector3(0, 0, -2.55), rotX: 0, rotY: Math.PI, rotZ: 0 };
+        const tubeTarget = { pos: new THREE.Vector3(0, 1.55, -1.25), yaw: 0, pitch: -Math.PI / 2 };
+        let autoWalkToRoom = false;
+
+        const camOrbit = {
+            target: new THREE.Vector3(-0.5, 1.2, 5.2),
+            distance: 6.2,
+            yaw: 0.25,
+            pitch: 0.32,
+            zoomingToPanel: false
+        };
+
+        const joystickInput = {
+            active: false,
+            x: 0,
+            y: 0
+        };
+
+        let audioCtx = null;
+        function playTone(freq = 600, duration = 0.08, type = 'sine') {
+            try {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContextClass) audioCtx = new AudioContextClass();
+                }
+                if (!audioCtx) return;
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (_) {}
+        }
+
+        // ==================== ملء الشاشة التلقائي واليدوي ====================
+        function requestAppFullscreen() {
+            try {
+                const el = document.documentElement;
+                if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                    if (el.requestFullscreen) {
+                        el.requestFullscreen().catch(() => {});
+                    } else if (el.webkitRequestFullscreen) {
+                        el.webkitRequestFullscreen();
+                    }
+                }
+            } catch (_) {}
+        }
+
+        function toggleAppFullscreen() {
+            try {
+                if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                    requestAppFullscreen();
+                } else if (document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                }
+                playTone(720, 0.06);
+            } catch (_) {}
+        }
+
+        window.addEventListener('pointerdown', function onFirstTouch() {
+            requestAppFullscreen();
+            window.removeEventListener('pointerdown', onFirstTouch);
+        }, { passive: true });
+
+        function getCurrentPatient() {
+            return PATIENTS_DB[state.patientIndex % PATIENTS_DB.length];
+        }
+
+        function setBanner(msg) {
+            const el = document.getElementById('status-banner');
+            if (el) el.textContent = msg;
+        }
+
+        function setRadiationStatus(level) {
+            const badge = document.getElementById('radiation-badge');
+            if (!badge) return;
+            if (level === 'exposed') {
+                badge.className = "px-2.5 py-1 rounded-xl text-xs font-black bg-rose-500/30 text-rose-200 border border-rose-400 animate-pulse";
+                badge.textContent = "🔴 EXPOSING!";
+            } else if (level === 'ready') {
+                badge.className = "px-2.5 py-1 rounded-xl text-xs font-black bg-amber-500/25 text-amber-200 border border-amber-400/50";
+                badge.textContent = "🟡 READY";
+            } else {
+                badge.className = "px-2.5 py-1 rounded-xl text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+                badge.textContent = "🟢 آمن";
+            }
+        }
+
+        function updateTubeReadout() {
+            const el = document.getElementById('tube-readout');
+            const deg = Math.round(THREE.MathUtils.radToDeg(tubeTarget.yaw));
+            const sidCm = Math.round(Math.max(70, Math.min(180, (2.4 - tubeTarget.pos.z) * 55)));
+            if (el) {
+                el.textContent = `SID ${sidCm}cm | ${deg}°`;
+            }
+            if (lightFieldMesh) {
+                const scaleFactor = Math.max(0.45, Math.min(1.65, state.collimationCm / 24));
+                lightFieldMesh.scale.set(scaleFactor, scaleFactor, 1);
+            }
+            updateTubeConsoleScreen(sidCm, deg);
+        }
+
+        function updateTubeConsoleScreen(sidCm = 100, deg = 0) {
+            if (!tubeScreenCanvas) return;
+            const ctx = tubeScreenCanvas.getContext('2d');
+            ctx.fillStyle = '#041322';
+            ctx.fillRect(0, 0, tubeScreenCanvas.width, tubeScreenCanvas.height);
+
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(4, 4, tubeScreenCanvas.width - 8, tubeScreenCanvas.height - 8);
+
+            ctx.fillStyle = '#7dd3fc';
+            ctx.font = 'bold 17px monospace';
+            ctx.textAlign = 'left';
+            ctx.fillText(`TUBE ${state.currentViewId.toUpperCase()}`, 12, 28);
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 21px monospace';
+            ctx.fillText(`${state.kvp}kV  ${state.mas}mAs`, 12, 60);
+
+            ctx.fillStyle = state.exposureReady ? '#4ade80' : '#38bdf8';
+            ctx.font = 'bold 15px monospace';
+            ctx.fillText(`SID:${sidCm}cm COL:${state.collimationCm}cm ${deg}°`, 12, 92);
+
+            if (tubeScreenTex) tubeScreenTex.needsUpdate = true;
+        }
+
+        function updatePC1Screen() {
+            if (!pc1Canvas) return;
+            const ctx = pc1Canvas.getContext('2d');
+            const p = getCurrentPatient();
+            const spec = VIEW_SPECS[state.currentViewId] || VIEW_SPECS.chest_pa;
+
+            ctx.fillStyle = '#071324';
+            ctx.fillRect(0, 0, pc1Canvas.width, pc1Canvas.height);
+
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(6, 6, pc1Canvas.width - 12, pc1Canvas.height - 12);
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = 'bold 22px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('PC1 (RIS / HIS) — بيانات المريض والاعتماد', pc1Canvas.width - 22, 42);
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 20px sans-serif';
+            ctx.fillText(`الاسم: ${p.name} (${p.age}س - ${p.gender})`, pc1Canvas.width - 22, 84);
+
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '18px sans-serif';
+            ctx.fillText(`التشخيص: ${p.diagnosis}`, pc1Canvas.width - 22, 120);
+
+            ctx.fillStyle = '#67e8f9';
+            ctx.font = 'bold 18px monospace';
+            ctx.fillText(`EXAM: ${spec.label} | ${state.kvp}kVp | ${state.mas}mAs | COL:${state.collimationCm}cm`, pc1Canvas.width - 22, 158);
+
+            ctx.fillStyle = state.archived ? '#10b981' : '#f59e0b';
+            ctx.fillRect(24, 184, 180, 42);
+            ctx.fillStyle = '#041322';
+            ctx.font = 'bold 18px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(state.archived ? 'ARCHIVED ✓' : 'PENDING', 114, 211);
+
+            if (pc1Tex) pc1Tex.needsUpdate = true;
+        }
+
+        function updatePC2Screen() {
+            if (!pc2Canvas) return;
+            const ctx = pc2Canvas.getContext('2d');
+            const w = pc2Canvas.width;
+            const h = pc2Canvas.height;
+
+            ctx.fillStyle = '#05080f';
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(6, 6, w - 12, h - 12);
+
+            if (!state.hasExposed) {
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = 'bold 22px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('PC2 (PACS) — بانتظار EXPOSING', w / 2, h / 2 - 8);
+                ctx.font = '16px sans-serif';
+                ctx.fillText('ستظهر الصورة الشعاعية هنا فور إطلاق الأشعة', w / 2, h / 2 + 26);
+            } else {
+                const spec = VIEW_SPECS[state.currentViewId] || VIEW_SPECS.chest_pa;
+                const brightness = Math.max(0.6, Math.min(1.4, 0.7 + (state.kvp * state.mas) / 2200));
+
+                const grad = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w * 0.45);
+                grad.addColorStop(0, `rgba(224, 242, 254, ${0.25 * brightness})`);
+                grad.addColorStop(1, 'rgba(4, 8, 15, 0.96)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(12, 12, w - 24, h - 24);
+
+                ctx.strokeStyle = `rgba(224, 242, 254, ${Math.min(0.95, 0.72 * brightness)})`;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.ellipse(w * 0.43, h * 0.52, 42, 66, 0.08, 0, Math.PI * 2);
+                ctx.ellipse(w * 0.57, h * 0.52, 42, 66, -0.08, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = '#f8fafc';
+                ctx.font = 'bold 17px sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText(`PACS | ${spec.label} | ${state.kvp}kVp ${state.mas}mAs`, 22, 36);
+            }
+
+            if (pc2Tex) pc2Tex.needsUpdate = true;
+        }
+
+        // ==================== بدء المحاكاة والتنقل بين الغرف ====================
+        function enterSimulation() {
+            requestAppFullscreen();
+            state.started = true;
+            const splash = document.getElementById('intro-splash');
+            if (splash) splash.classList.add('hidden-splash');
+            playTone(780, 0.12);
+            refreshPatientUI();
+            switchRoom('waiting');
+            setBanner("أهلاً بك في صالة الانتظار — تحقق من بيانات المريض ثم اضغط Done Welcome.");
+        }
+
+        function toggleControlPanel() {
+            state.panelOpen = !state.panelOpen;
+            const panel = document.getElementById('control-panel');
+            if (!panel) return;
+            if (state.panelOpen) {
+                panel.classList.remove('translate-x-[120%]');
+            } else {
+                panel.classList.add('translate-x-[120%]');
+            }
+            playTone(560, 0.06);
+        }
+
+        function switchRoom(room) {
+            state.currentRoom = room;
+            camOrbit.zoomingToPanel = false;
+
+            const btns = {
+                waiting: document.getElementById('room-btn-waiting'),
+                xray: document.getElementById('room-btn-xray'),
+                control: document.getElementById('room-btn-control')
+            };
+            Object.keys(btns).forEach((k) => {
+                if (!btns[k]) return;
+                btns[k].className = (k === room)
+                    ? "px-3 py-1.5 rounded-xl text-xs font-extrabold bg-sky-500 text-slate-950 transition"
+                    : "px-3 py-1.5 rounded-xl text-xs font-extrabold text-slate-200 hover:bg-slate-800 transition";
+            });
+
+            if (room === 'waiting') {
+                camOrbit.target.set(-0.5, 1.2, 5.2);
+                camOrbit.distance = 6.2;
+                camOrbit.yaw = 0.25;
+                camOrbit.pitch = 0.32;
+                if (!state.activeJoystickTarget) {
+                    autoWalkToRoom = true;
+                    techTarget.pos.set(-1.6, 0, 5.4);
+                }
+                setBanner("🛋️ صالة الانتظار: التقني يتوجه إلى صالة الانتظار — راجع بيانات المريض ثم اضغط Done Welcome.");
+            } else if (room === 'xray') {
+                camOrbit.target.set(0, 1.35, -1.0);
+                camOrbit.distance = 6.4;
+                camOrbit.yaw = 0.42;
+                camOrbit.pitch = 0.34;
+                if (!state.activeJoystickTarget) {
+                    autoWalkToRoom = true;
+                    techTarget.pos.set(1.8, 0, -0.4);
+                }
+                setBanner("☢️ غرفة الأشعة: التقني يتوجه إلى غرفة الأشعة — اضبط وضعية المريض وحرّك التيوب بدقة.");
+            } else if (room === 'control') {
+                camOrbit.target.set(-1.5, 1.35, -6.5);
+                camOrbit.distance = 4.6;
+                camOrbit.yaw = 0.15;
+                camOrbit.pitch = 0.24;
+                if (!state.activeJoystickTarget) {
+                    autoWalkToRoom = true;
+                    techTarget.pos.set(-1.5, 0, -5.8);
+                }
+                setBanner("🖥️ غرفة التحكم: التقني يتوجه إلى غرفة التحكم — راجع PC1/PC2 واضبط kVp/mAs ثم أطلق الأشعة.");
+            }
+            playTone(620, 0.07);
+        }
+
+        function toggleThirdPersonCamera() {
+            state.thirdPerson = !state.thirdPerson;
+            const btn = document.getElementById('btn-third-person');
+            if (btn) {
+                btn.className = state.thirdPerson
+                    ? "px-2.5 py-1 rounded-xl text-xs font-extrabold bg-cyan-400 text-slate-950 border border-cyan-200 transition"
+                    : "px-2.5 py-1 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 transition";
+            }
+            if (state.thirdPerson && !state.activeJoystickTarget) {
+                activateJoystick('tech');
+            }
+            setBanner(state.thirdPerson ? "👁️ تم تفعيل المنظور الشخص الثالث الملاصق." : "📷 تم العودة لكاميرا الغرفة الحرة.");
+            playTone(700, 0.08);
+        }
+
+        // ==================== قير الحركة 360 درجة ====================
+        function activateJoystick(targetType) {
+            if (targetType === 'patient' && (!state.welcomeCompleted || !patientGroup || !patientGroup.visible)) {
+                setBanner("⚠️ اضغط Done Welcome أولاً لإدخال المريض إلى غرفة الأشعة وتحريكه.");
+                playTone(380, 0.09);
+                return;
+            }
+            state.activeJoystickTarget = targetType;
+            state.thirdPerson = true;
+            const tpBtn = document.getElementById('btn-third-person');
+            if (tpBtn) {
+                tpBtn.className = "px-2.5 py-1 rounded-xl text-xs font-extrabold bg-cyan-400 text-slate-950 border border-cyan-200 transition";
+            }
+
+            if (targetType === 'patient') {
+                switchRoom('xray');
+            }
+
+            const zone = document.getElementById('joystick-zone');
+            const label = document.getElementById('joystick-label');
+            if (zone) zone.style.display = 'flex';
+            if (label) {
+                label.textContent = targetType === 'patient' ? "تحريك المريض 360°" : "تحريك التقني 360°";
+            }
+            setBanner(targetType === 'patient'
+                ? "🕹️ قير تحريك المريض 360° نشط على اليسار — حرّك القير بأصابعك."
+                : "🕹️ قير تحريك التقني 360° نشط على اليسار — امشِ بحرية داخل الغرف.");
+            playTone(760, 0.08);
+        }
+
+        function hideJoystick() {
+            state.activeJoystickTarget = null;
+            state.thirdPerson = false;
+            joystickInput.active = false;
+            joystickInput.x = 0;
+            joystickInput.y = 0;
+
+            const knob = document.getElementById('joystick-knob');
+            if (knob) knob.style.transform = 'translate(0px, 0px)';
+
+            const zone = document.getElementById('joystick-zone');
+            if (zone) zone.style.display = 'none';
+
+            const tpBtn = document.getElementById('btn-third-person');
+            if (tpBtn) {
+                tpBtn.className = "px-2.5 py-1 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 transition";
+            }
+
+            switchRoom(state.currentRoom);
+            setBanner("تم إخفاء قير الحركة وإعادة الكاميرا بسلاسة إلى وضع الغرفة.");
+            playTone(480, 0.06);
+        }
+
+        function setupAnalogJoystick() {
+            const base = document.getElementById('joystick-base');
+            const knob = document.getElementById('joystick-knob');
+            if (!base || !knob) return;
+
+            const maxRadius = 38;
+
+            const resetKnob = () => {
+                joystickInput.active = false;
+                joystickInput.x = 0;
+                joystickInput.y = 0;
+                knob.style.transform = 'translate(0px, 0px)';
+            };
+
+            const updateFromPoint = (clientX, clientY) => {
+                const rect = base.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                let dx = clientX - cx;
+                let dy = clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxRadius) {
+                    dx = (dx / dist) * maxRadius;
+                    dy = (dy / dist) * maxRadius;
+                }
+                knob.style.transform = `translate(${dx}px, ${dy}px)`;
+                joystickInput.x = dx / maxRadius;
+                joystickInput.y = dy / maxRadius;
+            };
+
+            base.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+                joystickInput.active = true;
+                try { base.setPointerCapture(e.pointerId); } catch (_) {}
+                updateFromPoint(e.clientX, e.clientY);
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!joystickInput.active) return;
+                updateFromPoint(e.clientX, e.clientY);
+            });
+
+            window.addEventListener('pointerup', () => {
+                if (joystickInput.active) resetKnob();
+            });
+
+            window.addEventListener('pointercancel', resetKnob);
+            base.addEventListener('pointercancel', resetKnob);
+        }
+
+        // ==================== بيانات المريض والاستقبال والأرشيف ====================
+        function refreshPatientUI() {
+            const p = getCurrentPatient();
+            const infoBox = document.getElementById('patient-info-box');
+            if (infoBox) {
+                infoBox.innerHTML = `
+                    <div><b>الاسم:</b> ${p.name} (${p.age} سنة - ${p.gender})</div>
+                    <div><b>التشخيص:</b> ${p.diagnosis}</div>
+                    <div><b>الفحص المطلوب:</b> ${p.viewId.toUpperCase()}</div>
+                    <div><b>حالة الأرشيف:</b> <span class="${state.archived ? 'text-emerald-400 font-black' : 'text-amber-300 font-bold'}">${state.archived ? 'Archived ✓' : 'غير معتمد'}</span></div>
+                `;
+            }
+            const nameInput = document.getElementById('edit-patient-name');
+            const diagInput = document.getElementById('edit-patient-diag');
+            if (nameInput && document.activeElement !== nameInput) nameInput.value = p.name;
+            if (diagInput && document.activeElement !== diagInput) diagInput.value = p.diagnosis;
+
+            const sel = document.getElementById('view-select');
+            if (sel) sel.value = state.currentViewId;
+            applyRecommendedExposureIfAuto();
+            updatePC1Screen();
+            updatePC2Screen();
+        }
+
+        function onPatientDataEdit() {
+            const p = getCurrentPatient();
+            const nameInput = document.getElementById('edit-patient-name');
+            const diagInput = document.getElementById('edit-patient-diag');
+            if (nameInput && nameInput.value.trim()) p.name = nameInput.value.trim();
+            if (diagInput && diagInput.value.trim()) p.diagnosis = diagInput.value.trim();
+            state.archived = false;
+            refreshPatientUI();
+        }
+
+        function completeWelcome() {
+            const chkId = document.getElementById('chk-id');
+            const chkMetal = document.getElementById('chk-metal');
+            if ((chkId && !chkId.checked) || (chkMetal && !chkMetal.checked)) {
+                setBanner("⚠️ يرجى تأشير التحقق من الهوية وإزالة المعادن قبل الضغط على Done Welcome.");
+                playTone(360, 0.1);
+                return;
+            }
+            state.welcomeCompleted = true;
+            if (patientGroup) {
+                patientGroup.visible = true;
+            }
+            applyPatientView(state.currentViewId);
+            switchRoom('xray');
+            setBanner(`✅ تم إدخال المريض (${getCurrentPatient().name}) إلى غرفة الأشعة بالوضعية المطلوبة.`);
+            playTone(840, 0.12);
+        }
+
+        function archiveCurrentPatient() {
+            state.archived = true;
+            refreshPatientUI();
+            setBanner(`🗂️ تم اعتماد ملف المريض (${getCurrentPatient().name}) وحفظه في Archived.`);
+            playTone(880, 0.1);
+        }
+
+        function nextPatientCase() {
+            state.patientIndex = (state.patientIndex + 1) % PATIENTS_DB.length;
+            const nextP = getCurrentPatient();
+            state.currentViewId = nextP.viewId;
+            state.archived = false;
+            state.hasExposed = false;
+            state.exposureReady = false;
+            setRadiationStatus('safe');
+            refreshPatientUI();
+            applyPatientView(state.currentViewId);
+            setBanner(`⏭️ تم الانتقال إلى الحالة التالية: ${nextP.name} (${nextP.viewId.toUpperCase()}).`);
+            playTone(680, 0.09);
+        }
+
+        // ==================== الوضعيات والتيوب وتعليمات التقني ====================
+        function onViewSelectChange(viewId) {
+            state.currentViewId = viewId;
+            applyRecommendedExposureIfAuto();
+            applyPatientView(viewId);
+            updatePC1Screen();
+            setBanner(`📐 تم ضبط وضعية الفحص: ${viewId.toUpperCase()}.`);
+            playTone(650, 0.07);
+        }
+
+        function applyPatientView(viewId) {
+            const spec = VIEW_SPECS[viewId] || VIEW_SPECS.chest_pa;
+            state.currentViewId = viewId;
+            state.collimationCm = spec.col || 24;
+            const colSlider = document.getElementById('col-slider');
+            if (colSlider) colSlider.value = state.collimationCm;
+            const colVal = document.getElementById('col-val');
+            if (colVal) colVal.textContent = `${state.collimationCm}×${state.collimationCm} cm`;
+
+            if (spec.mode === 'stand') {
+                patientTarget.pos.set(0, 0, -2.55);
+                patientTarget.rotX = 0;
+                patientTarget.rotY = (viewId === 'chest_lat') ? Math.PI / 2 : Math.PI;
+                patientTarget.rotZ = 0;
+                tubeTarget.pos.set(0, 1.55, -1.25);
+                tubeTarget.yaw = 0;
+                tubeTarget.pitch = -Math.PI / 2;
+            } else {
+                patientTarget.pos.set(0, 0.86, 0.2);
+                patientTarget.rotX = Math.PI / 2;
+                patientTarget.rotY = 0;
+                patientTarget.rotZ = (viewId === 'hand_pa' || viewId === 'wrist_pa' || viewId === 'foot_dp') ? 0.35 : 0;
+                tubeTarget.pos.set(0, 1.78, 0.2);
+                tubeTarget.yaw = 0;
+                tubeTarget.pitch = 0;
+            }
+            updateTubeReadout();
+        }
+
+        function coachPatientAction(action) {
+            if (!state.welcomeCompleted || !patientGroup || !patientGroup.visible) {
+                setBanner("⚠️ اضغط Done Welcome أولاً لإدخال المريض وتوجيهه.");
+                playTone(420, 0.08);
+                return;
+            }
+            const p = getCurrentPatient();
+            if (action === 'stand') {
+                const spec = VIEW_SPECS[state.currentViewId] || VIEW_SPECS.chest_pa;
+                const v = spec.mode === 'stand' ? state.currentViewId : 'abd_erect';
+                onViewSelectChange(v);
+                setBanner(`🧍 التقني يوجّه (${p.name}): "قف منتصباً أمام الستاند."`);
+            } else if (action === 'lie') {
+                const spec = VIEW_SPECS[state.currentViewId] || VIEW_SPECS.chest_pa;
+                const v = spec.mode === 'lie' ? state.currentViewId : 'abd_supine';
+                onViewSelectChange(v);
+                setBanner(`🛏️ التقني يساعد (${p.name}): "استلقِ على التيبل بالوضعية المطلوبة."`);
+            } else if (action === 'breath') {
+                setBanner(`😮‍💨 التقني يطلب من (${p.name}): "خذ نفساً عميقاً واحبسه ولا تتحرك."`);
+            } else if (action === 'still') {
+                setBanner(`✋ التقني يطمئن (${p.name}): "ممتاز، ابقَ ثابتاً تماماً أثناء التعريض."`);
+            }
+            playTone(720, 0.08);
+        }
+
+        function nudgeTube(dir) {
+            const step = 0.16;
+            if (dir === 'up') tubeTarget.pos.y = Math.min(2.35, tubeTarget.pos.y + step);
+            else if (dir === 'down') tubeTarget.pos.y = Math.max(1.05, tubeTarget.pos.y - step);
+            else if (dir === 'left') tubeTarget.pos.x = Math.max(-1.6, tubeTarget.pos.x - step);
+            else if (dir === 'right') tubeTarget.pos.x = Math.min(1.6, tubeTarget.pos.x + step);
+            else if (dir === 'forward') tubeTarget.pos.z = Math.max(-2.2, tubeTarget.pos.z - step);
+            else if (dir === 'back') tubeTarget.pos.z = Math.min(1.6, tubeTarget.pos.z + step);
+            else if (dir === 'reset') {
+                applyPatientView(state.currentViewId);
+            }
+            updateTubeReadout();
+            playTone(590, 0.05);
+        }
+
+        function rotateTube(deltaDeg) {
+            const rad = THREE.MathUtils.degToRad(deltaDeg);
+            const spec = VIEW_SPECS[state.currentViewId] || VIEW_SPECS.chest_pa;
+            if (spec.mode === 'stand') {
+                tubeTarget.pitch = THREE.MathUtils.clamp(tubeTarget.pitch + rad, -1.35, 0.45);
+            } else {
+                tubeTarget.yaw = THREE.MathUtils.clamp(tubeTarget.yaw + rad, -0.75, 0.75);
+            }
+            updateTubeReadout();
+            playTone(640, 0.05);
+        }
+
+        // ==================== الوقاية، الباب، والتعريض ====================
+        function toggleLeadApron() {
+            state.leadApronOn = !state.leadApronOn;
+            if (leadApronMesh) leadApronMesh.visible = state.leadApronOn;
+            const btn = document.getElementById('btn-apron');
+            if (btn) {
+                btn.textContent = state.leadApronOn ? "🦺 درع الرصاص: مفعل" : "🦺 درع الرصاص: إيقاف";
+            }
+            setBanner(state.leadApronOn ? "🦺 تم ارتداء درع الرصاص الواقي للتقني." : "تم إزالة درع الرصاص.");
+            playTone(660, 0.07);
+        }
+
+        function toggleControlDoor() {
+            state.controlDoorOpen = !state.controlDoorOpen;
+            const btn = document.getElementById('btn-door');
+            if (btn) {
+                btn.textContent = state.controlDoorOpen ? "🚪 باب التحكم: مفتوح" : "🚪 باب التحكم: مغلق";
+            }
+            setBanner(state.controlDoorOpen ? "🚪 تم فتح باب غرفة التحكم." : "🚪 تم إغلاق باب غرفة التحكم.");
+            playTone(540, 0.07);
+        }
+
+        function toggleExposureMode() {
+            state.exposureAuto = !state.exposureAuto;
+            const btn = document.getElementById('btn-exp-mode');
+            if (btn) btn.textContent = state.exposureAuto ? "وضع: أوتوماتيك" : "وضع: مانيوال";
+            if (state.exposureAuto) applyRecommendedExposureIfAuto();
+            playTone(620, 0.07);
+        }
+
+        function applyRecommendedExposureIfAuto() {
+            if (!state.exposureAuto) return;
+            const spec = VIEW_SPECS[state.currentViewId] || VIEW_SPECS.chest_pa;
+            state.kvp = spec.kvp;
+            state.mas = spec.mas;
+            state.collimationCm = spec.col || 24;
+            const kvpSlider = document.getElementById('kvp-slider');
+            const masSlider = document.getElementById('mas-slider');
+            const colSlider = document.getElementById('col-slider');
+            if (kvpSlider) kvpSlider.value = state.kvp;
+            if (masSlider) masSlider.value = state.mas;
+            if (colSlider) colSlider.value = state.collimationCm;
+            updateParamLabels();
+            updateTubeReadout();
+        }
+
+        function onParamChange() {
+            state.exposureAuto = false;
+            const modeBtn = document.getElementById('btn-exp-mode');
+            if (modeBtn) modeBtn.textContent = "وضع: مانيوال";
+            const kvpSlider = document.getElementById('kvp-slider');
+            const masSlider = document.getElementById('mas-slider');
+            const colSlider = document.getElementById('col-slider');
+            if (kvpSlider) state.kvp = parseInt(kvpSlider.value, 10) || 70;
+            if (masSlider) state.mas = parseInt(masSlider.value, 10) || 12;
+            if (colSlider) state.collimationCm = parseInt(colSlider.value, 10) || 24;
+            updateParamLabels();
+            updatePC1Screen();
+            updateTubeReadout();
+        }
+
+        function updateParamLabels() {
+            const kvpVal = document.getElementById('kvp-val');
+            const masVal = document.getElementById('mas-val');
+            const colVal = document.getElementById('col-val');
+            if (kvpVal) kvpVal.textContent = `${state.kvp} kVp`;
+            if (masVal) masVal.textContent = `${state.mas} mAs`;
+            if (colVal) colVal.textContent = `${state.collimationCm}×${state.collimationCm} cm`;
+        }
+
+        function triggerExposure() {
+            const btn = document.getElementById('btn-expose');
+            if (!state.exposureReady) {
+                state.exposureReady = true;
+                switchRoom('control');
+                camOrbit.zoomingToPanel = true;
+                setRadiationStatus('ready');
+                updateTubeReadout();
+                if (btn) {
+                    btn.className = "w-full py-2.5 rounded-xl bg-gradient-to-l from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-xs shadow-lg animate-pulse transition";
+                    btn.textContent = "⚠️ اضغط مرة أخرى لإطلاق EXPOSING";
+                }
+                setBanner("🟢 READY: تم التقريب على لوحة التحكم — راجع kVp و mAs والكلوميشن ثم اضغط مجدداً للإطلاق.");
+                playTone(820, 0.1);
+                return;
+            }
+
+            state.exposureReady = false;
+            state.hasExposed = true;
+            camOrbit.zoomingToPanel = false;
+            setRadiationStatus('exposed');
+            updateTubeReadout();
+            if (btn) {
+                btn.className = "w-full py-2.5 rounded-xl bg-gradient-to-l from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-white font-black text-xs shadow-lg transition";
+                btn.textContent = "🟢 READY / إطلاق EXPOSING";
+            }
+
+            const flash = document.getElementById('exposure-flash');
+            if (flash) {
+                flash.classList.add('active');
+                setTimeout(() => flash.classList.remove('active'), 260);
+            }
+
+            renderRadiographImage();
+            updatePC1Screen();
+            updatePC2Screen();
+            setBanner(`🔴 تحذير EXPOSING: تم التعريض (${state.kvp} kVp, ${state.mas} mAs) — ظهرت الصورة على PC2 و PACS.`);
+            playTone(320, 0.25, 'sawtooth');
+
+            setTimeout(() => {
+                if (!state.exposureReady) setRadiationStatus('safe');
+            }, 2600);
+        }
+
+        function renderRadiographImage() {
+            const canvas = document.getElementById('xray-result-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+
+            const spec = VIEW_SPECS[state.currentViewId] || VIEW_SPECS.chest_pa;
+            const kvpDiff = Math.abs(state.kvp - spec.kvp);
+            const masDiff = Math.abs(state.mas - spec.mas);
+            const qualityScore = Math.max(25, Math.min(100, Math.round(100 - kvpDiff * 1.1 - masDiff * 1.4)));
+            const brightness = Math.max(0.55, Math.min(1.45, 0.7 + (state.kvp * state.mas) / 2200));
+
+            ctx.fillStyle = '#070b12';
+            ctx.fillRect(0, 0, w, h);
+
+            const grad = ctx.createRadialGradient(w / 2, h / 2, 18, w / 2, h / 2, w * 0.55);
+            grad.addColorStop(0, `rgba(210, 235, 255, ${0.22 * brightness})`);
+            grad.addColorStop(1, 'rgba(5, 10, 18, 0.95)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.save();
+            ctx.strokeStyle = `rgba(226, 242, 255, ${Math.min(0.95, 0.65 * brightness)})`;
+            ctx.fillStyle = `rgba(186, 224, 255, ${Math.min(0.42, 0.22 * brightness)})`;
+            ctx.lineWidth = 3;
+
+            if (state.currentViewId.startsWith('chest')) {
+                ctx.beginPath();
+                ctx.ellipse(w * 0.37, h * 0.5, 34, 56, 0.08, 0, Math.PI * 2);
+                ctx.ellipse(w * 0.63, h * 0.5, 34, 56, -0.08, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(w * 0.5, h * 0.22);
+                ctx.lineTo(w * 0.5, h * 0.82);
+                ctx.stroke();
+            } else if (state.currentViewId === 'hand_pa' || state.currentViewId === 'wrist_pa') {
+                ctx.beginPath();
+                ctx.roundRect(w * 0.42, h * 0.58, 36, 36, 8);
+                ctx.stroke();
+                for (let i = 0; i < 5; i++) {
+                    const xPos = w * 0.36 + i * 14;
+                    ctx.beginPath();
+                    ctx.moveTo(xPos, h * 0.58);
+                    ctx.lineTo(xPos - 4 + i * 2, h * 0.24);
+                    ctx.stroke();
+                }
+            } else {
+                for (let r = 0; r < 7; r++) {
+                    ctx.strokeRect(w * 0.42, h * 0.24 + r * 16, 36, 11);
+                }
+            }
+            ctx.restore();
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 16px sans-serif';
+            ctx.fillText('R', 16, 26);
+            ctx.font = '11px monospace';
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText(`${spec.label} | ${state.kvp}kVp ${state.mas}mAs | Q:${qualityScore}%`, 14, h - 10);
+
+            const badge = document.getElementById('image-quality-badge');
+            if (badge) {
+                badge.textContent = `جودة ${qualityScore}%`;
+                badge.className = qualityScore >= 75
+                    ? "text-[10px] font-bold text-emerald-400"
+                    : "text-[10px] font-bold text-amber-300";
+            }
+        }
+
+        // ==================== بناء المشهد ثلاثي الأبعاد والغرف والشخصيات ====================
+        function createMarbleTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(0, 0, 512, 512);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 14; i++) {
+                ctx.beginPath();
+                ctx.moveTo((i * 41) % 512, 0);
+                ctx.bezierCurveTo(120 + i * 25, 170, 390 - i * 20, 340, (i * 67 + 90) % 512, 512);
+                ctx.stroke();
+            }
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.12)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(1, 1, 510, 510);
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(6, 7);
+            return tex;
+        }
+
+        function initThreeScene() {
+            const container = document.getElementById('canvas-container');
+            if (!container) return;
+
+            if (typeof THREE === 'undefined') {
+                setBanner("⚠️ تعذر تحميل مكتبة Three.js — تحقق من الاتصال بالإنترنت وأعد التحميل.");
+                return;
+            }
+
+            try {
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x0b1120);
+                scene.fog = new THREE.Fog(0x0b1120, 16, 36);
+
+                const width = container.clientWidth || window.innerWidth;
+                const height = container.clientHeight || window.innerHeight;
+
+                camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 80);
+                renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+                renderer.setSize(width, height);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+                container.innerHTML = '';
+                container.appendChild(renderer.domElement);
+
+                const hemi = new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.95);
+                hemi.position.set(0, 8, 0);
+                scene.add(hemi);
+
+                const dirLight = new THREE.DirectionalLight(0xffffff, 1.05);
+                dirLight.position.set(5, 9, 6);
+                dirLight.castShadow = true;
+                dirLight.shadow.mapSize.width = 1024;
+                dirLight.shadow.mapSize.height = 1024;
+                scene.add(dirLight);
+
+                buildRoomsAndArchitecture();
+                buildXRayEquipment();
+                buildControlRoomMonitorsAndPanel();
+                buildTechnologistModel();
+                buildPatientModel();
+
+                updatePC1Screen();
+                updatePC2Screen();
+                applyPatientView(state.currentViewId);
+                setupCameraTouchMouseControls();
+                setupAnalogJoystick();
+
+                window.addEventListener('resize', onWindowResize);
+                animateLoop();
+            } catch (err) {
+                setBanner("⚠️ حدث خطأ أثناء تهيئة المشهد ثلاثي الأبعاد.");
+            }
+        }
+
+        function createSignTexture(titleText, subText) {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 140;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, c.width, c.height);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(6, 6, c.width - 12, c.height - 12);
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 34px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(titleText, c.width / 2, 62);
+
+            ctx.fillStyle = '#67e8f9';
+            ctx.font = 'bold 20px sans-serif';
+            ctx.fillText(subText, c.width / 2, 104);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function buildRoomsAndArchitecture() {
+            const marbleTex = createMarbleTexture();
+            const floorMat = new THREE.MeshStandardMaterial({
+                map: marbleTex,
+                roughness: 0.28,
+                metalness: 0.22
+            });
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 22), floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x27303f, roughness: 0.65, metalness: 0.12 });
+
+            // الجدار الخلفي للقسم
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(14, 3.6, 0.25), wallMat);
+            backWall.position.set(0, 1.8, -9.2);
+            backWall.receiveShadow = true;
+            scene.add(backWall);
+
+            // الجدار الفاصل بين غرفة الأشعة وغرفة التحكم مع نافذة زجاج مدرع
+            const leftDivWall = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.6, 0.25), wallMat);
+            leftDivWall.position.set(-4.9, 1.8, -4.2);
+            scene.add(leftDivWall);
+
+            const rightDivWall = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.6, 0.25), wallMat);
+            rightDivWall.position.set(4.9, 1.8, -4.2);
+            scene.add(rightDivWall);
+
+            const topDivWall = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.0, 0.25), wallMat);
+            topDivWall.position.set(0, 3.1, -4.2);
+            scene.add(topDivWall);
+
+            const botDivWall = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.0, 0.25), wallMat);
+            botDivWall.position.set(0, 0.5, -4.2);
+            scene.add(botDivWall);
+
+            const glassMat = new THREE.MeshPhysicalMaterial({
+                color: 0x7dd3fc,
+                transparent: true,
+                opacity: 0.28,
+                roughness: 0.08,
+                metalness: 0.12
+            });
+            const leadGlass = new THREE.Mesh(new THREE.BoxGeometry(5.4, 1.6, 0.06), glassMat);
+            leadGlass.position.set(0, 1.8, -4.2);
+            scene.add(leadGlass);
+
+            // الجدار الفاصل بين غرفة الأشعة وصالة الانتظار (z = 2.6)
+            const waitLeftWall = new THREE.Mesh(new THREE.BoxGeometry(5.4, 3.6, 0.25), wallMat);
+            waitLeftWall.position.set(-4.3, 1.8, 2.6);
+            scene.add(waitLeftWall);
+
+            const waitRightWall = new THREE.Mesh(new THREE.BoxGeometry(5.4, 3.6, 0.25), wallMat);
+            waitRightWall.position.set(4.3, 1.8, 2.6);
+            scene.add(waitRightWall);
+
+            const waitTopWall = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.95, 0.25), wallMat);
+            waitTopWall.position.set(0, 3.125, 2.6);
+            scene.add(waitTopWall);
+
+            const waitDoor = new THREE.Mesh(
+                new THREE.BoxGeometry(3.15, 2.62, 0.1),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.6 })
+            );
+            waitDoor.position.set(0, 1.31, 2.6);
+            scene.add(waitDoor);
+
+            // لافتة قاعة الانتظار
+            const signTex = createSignTexture("قاعة الانتظار — WAITING HALL", "TECH X-RAY | SHAREEF_HUSSEN");
+            const signMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(3.5, 0.95),
+                new THREE.MeshBasicMaterial({ map: signTex })
+            );
+            signMesh.position.set(0, 2.72, 2.75);
+            scene.add(signMesh);
+
+            // جدار قصير فاصل يربط غرفة التحكم بصالة الانتظار
+            const shortDivider = new THREE.Mesh(
+                new THREE.BoxGeometry(2.8, 1.15, 0.22),
+                new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.3 })
+            );
+            shortDivider.position.set(2.2, 0.575, -6.2);
+            scene.add(shortDivider);
+
+            // مقاعد صالة الانتظار
+            const benchMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45, metalness: 0.2 });
+            const legMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 });
+            [-2.2, 2.2].forEach((bx) => {
+                const seat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, 0.58), benchMat);
+                seat.position.set(bx, 0.48, 6.8);
+                seat.castShadow = true;
+                scene.add(seat);
+
+                const back = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.52, 0.12), benchMat);
+                back.position.set(bx, 0.78, 7.04);
+                scene.add(back);
+
+                [-0.85, 0.85].forEach((lx) => {
+                    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.48, 10), legMat);
+                    leg.position.set(bx + lx, 0.24, 6.8);
+                    scene.add(leg);
+                });
+            });
+
+            // سقف القسم مع إضاءات LED
+            const ceiling = new THREE.Mesh(
+                new THREE.PlaneGeometry(18, 22),
+                new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9, side: THREE.DoubleSide })
+            );
+            ceiling.rotation.x = Math.PI / 2;
+            ceiling.position.y = 3.65;
+            scene.add(ceiling);
+
+            const ledMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+            [-1.2, -6.8, 5.5].forEach((lz) => {
+                const led = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.04, 0.28), ledMat);
+                led.position.set(0, 3.61, lz);
+                scene.add(led);
+            });
+        }
+
+        function buildXRayEquipment() {
+            const metalDark = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.3 });
+            const bodyWhite = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.25, roughness: 0.35 });
+            const accentBlue = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.4, roughness: 0.3 });
+
+            // طاولة الأشعة
+            const tableGroup = new THREE.Group();
+            tableGroup.position.set(0, 0, 0.2);
+
+            const pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.76, 1.35), bodyWhite);
+            pedestal.position.y = 0.38;
+            pedestal.castShadow = true;
+            tableGroup.add(pedestal);
+
+            const tabletop = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.08, 2.35), bodyWhite);
+            tabletop.position.y = 0.8;
+            tabletop.castShadow = true;
+            tabletop.receiveShadow = true;
+            tableGroup.add(tabletop);
+
+            const mattress = new THREE.Mesh(
+                new THREE.BoxGeometry(0.84, 0.03, 2.2),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 })
+            );
+            mattress.position.y = 0.845;
+            tableGroup.add(mattress);
+
+            scene.add(tableGroup);
+
+            // الستاند العمودي (Bucky Stand)
+            const standGroup = new THREE.Group();
+            standGroup.position.set(0, 0, -3.15);
+
+            const standBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.7), metalDark);
+            standBase.position.y = 0.06;
+            standGroup.add(standBase);
+
+            const standCol = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.3, 0.18), metalDark);
+            standCol.position.set(0, 1.2, -0.18);
+            standGroup.add(standCol);
+
+            const detectorBoard = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.88, 0.08), bodyWhite);
+            detectorBoard.position.set(0, 1.45, 0.02);
+            detectorBoard.castShadow = true;
+            standGroup.add(detectorBoard);
+
+            const gridLine = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.02, 0.09), accentBlue);
+            gridLine.position.set(0, 1.45, 0.02);
+            standGroup.add(gridLine);
+
+            scene.add(standGroup);
+
+            // أنبوب الأشعة مع عمود تلسكوبي وشاشة وكوليميشن وحقل ضوئي
+            tubeGroup = new THREE.Group();
+            tubeGroup.position.copy(tubeTarget.pos);
+
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.1, 0.14), metalDark);
+            rail.position.set(0, 1.05, 0);
+            tubeGroup.add(rail);
+
+            const telescopicOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.65, 16), metalDark);
+            telescopicOuter.position.set(0, 0.74, 0);
+            tubeGroup.add(telescopicOuter);
+
+            const telescopicInner = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.45, 16), bodyWhite);
+            telescopicInner.position.set(0, 0.42, 0);
+            tubeGroup.add(telescopicInner);
+
+            tubeYawPivot = new THREE.Group();
+            tubeGroup.add(tubeYawPivot);
+
+            tubePitchPivot = new THREE.Group();
+            tubeYawPivot.add(tubePitchPivot);
+
+            const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.54, 24), bodyWhite);
+            housing.rotation.z = Math.PI / 2;
+            housing.castShadow = true;
+            tubePitchPivot.add(housing);
+
+            const capA = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.05, 24), accentBlue);
+            capA.rotation.z = Math.PI / 2;
+            capA.position.x = 0.28;
+            tubePitchPivot.add(capA);
+
+            const capB = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.05, 24), accentBlue);
+            capB.rotation.z = Math.PI / 2;
+            capB.position.x = -0.28;
+            tubePitchPivot.add(capB);
+
+            tubeScreenCanvas = document.createElement('canvas');
+            tubeScreenCanvas.width = 256;
+            tubeScreenCanvas.height = 112;
+            tubeScreenTex = new THREE.CanvasTexture(tubeScreenCanvas);
+            const tubeScreenMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.34, 0.15),
+                new THREE.MeshBasicMaterial({ map: tubeScreenTex })
+            );
+            tubeScreenMesh.position.set(0, 0.12, 0.225);
+            tubePitchPivot.add(tubeScreenMesh);
+
+            const collimator = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.24), metalDark);
+            collimator.position.set(0, -0.26, 0);
+            tubePitchPivot.add(collimator);
+
+            lightFieldMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.45, 0.45),
+                new THREE.MeshBasicMaterial({
+                    color: 0x38bdf8,
+                    transparent: true,
+                    opacity: 0.24,
+                    side: THREE.DoubleSide
+                })
+            );
+            lightFieldMesh.rotation.x = Math.PI / 2;
+            lightFieldMesh.position.set(0, -0.55, 0);
+            tubePitchPivot.add(lightFieldMesh);
+
+            scene.add(tubeGroup);
+            updateTubeConsoleScreen(100, 0);
+        }
+
+        function buildControlRoomMonitorsAndPanel() {
+            const deskMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.5 });
+            const bezelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.3 });
+
+            const desk = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 0.85), deskMat);
+            desk.position.set(-1.5, 0.78, -7.6);
+            desk.castShadow = true;
+            scene.add(desk);
+
+            [-2.9, -0.1].forEach((dx) => {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.78, 0.78), bezelMat);
+                leg.position.set(dx, 0.39, -7.6);
+                scene.add(leg);
+            });
+
+            // PC1
+            pc1Canvas = document.createElement('canvas');
+            pc1Canvas.width = 512;
+            pc1Canvas.height = 256;
+            pc1Tex = new THREE.CanvasTexture(pc1Canvas);
+
+            const pc1Bezel = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.62, 0.05), bezelMat);
+            pc1Bezel.position.set(-2.15, 1.18, -7.82);
+            pc1Bezel.rotation.y = 0.14;
+            scene.add(pc1Bezel);
+
+            const pc1Screen = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.98, 0.54),
+                new THREE.MeshBasicMaterial({ map: pc1Tex })
+            );
+            pc1Screen.position.set(-2.15, 1.18, -7.79);
+            pc1Screen.rotation.y = 0.14;
+            scene.add(pc1Screen);
+
+            // PC2
+            pc2Canvas = document.createElement('canvas');
+            pc2Canvas.width = 512;
+            pc2Canvas.height = 256;
+            pc2Tex = new THREE.CanvasTexture(pc2Canvas);
+
+            const pc2Bezel = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.62, 0.05), bezelMat);
+            pc2Bezel.position.set(-0.95, 1.18, -7.82);
+            pc2Bezel.rotation.y = -0.14;
+            scene.add(pc2Bezel);
+
+            const pc2Screen = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.98, 0.54),
+                new THREE.MeshBasicMaterial({ map: pc2Tex })
+            );
+            pc2Screen.position.set(-0.95, 1.18, -7.79);
+            pc2Screen.rotation.y = -0.14;
+            scene.add(pc2Screen);
+
+            // لوحة التعريض الجدارية الملاصقة للجدار الخلفي عند z = -9.04
+            const wallPanel = new THREE.Mesh(
+                new THREE.BoxGeometry(1.1, 0.72, 0.06),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5, roughness: 0.35 })
+            );
+            wallPanel.position.set(1.3, 1.55, -9.04);
+            scene.add(wallPanel);
+
+            const exposeKey = new THREE.Mesh(
+                new THREE.BoxGeometry(0.24, 0.18, 0.08),
+                new THREE.MeshBasicMaterial({ color: 0x22c55e })
+            );
+            exposeKey.position.set(1.52, 1.45, -9.01);
+            scene.add(exposeKey);
+
+            // باب غرفة التحكم
+            controlDoorPivot = new THREE.Group();
+            controlDoorPivot.position.set(-3.4, 0, -4.2);
+
+            const doorLeaf = new THREE.Mesh(
+                new THREE.BoxGeometry(1.15, 2.35, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.35 })
+            );
+            doorLeaf.position.set(0.575, 1.175, 0);
+            doorLeaf.castShadow = true;
+            controlDoorPivot.add(doorLeaf);
+            scene.add(controlDoorPivot);
+        }
+
+        function buildTechnologistModel() {
+            techGroup = new THREE.Group();
+            techGroup.position.copy(techTarget.pos);
+            techGroup.rotation.y = techTarget.rotY;
+
+            const scrubsMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.55 });
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.65 });
+            const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+            const shoeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.64, 16), scrubsMat);
+            torso.position.y = 1.12;
+            torso.castShadow = true;
+            techGroup.add(torso);
+
+            leadApronMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.48, 0.66, 0.32),
+                new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.35 })
+            );
+            leadApronMesh.position.y = 1.12;
+            leadApronMesh.visible = state.leadApronOn;
+            techGroup.add(leadApronMesh);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), skinMat);
+            head.position.y = 1.62;
+            head.castShadow = true;
+            techGroup.add(head);
+
+            const hair = new THREE.Mesh(new THREE.SphereGeometry(0.165, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+            hair.position.y = 1.63;
+            techGroup.add(hair);
+
+            techArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.52, 12), scrubsMat);
+            techArmL.position.set(-0.28, 1.16, 0);
+            techGroup.add(techArmL);
+
+            techArmR = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.52, 12), scrubsMat);
+            techArmR.position.set(0.28, 1.16, 0);
+            techGroup.add(techArmR);
+
+            techLegL = new THREE.Group();
+            techLegL.position.set(-0.11, 0.8, 0);
+            const legLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.74, 12), scrubsMat);
+            legLMesh.position.y = -0.37;
+            const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.24), shoeMat);
+            shoeL.position.set(0, -0.76, 0.04);
+            techLegL.add(legLMesh, shoeL);
+            techGroup.add(techLegL);
+
+            techLegR = new THREE.Group();
+            techLegR.position.set(0.11, 0.8, 0);
+            const legRMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.74, 12), scrubsMat);
+            legRMesh.position.y = -0.37;
+            const shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.24), shoeMat);
+            shoeR.position.set(0, -0.76, 0.04);
+            techLegR.add(legRMesh, shoeR);
+            techGroup.add(techLegR);
+
+            scene.add(techGroup);
+        }
+
+        function buildPatientModel() {
+            patientGroup = new THREE.Group();
+            patientGroup.position.copy(patientTarget.pos);
+            patientGroup.visible = false;
+
+            patientBodyPivot = new THREE.Group();
+            patientBodyPivot.rotation.order = 'YXZ';
+            patientGroup.add(patientBodyPivot);
+
+            const gownMat = new THREE.MeshStandardMaterial({ color: 0x5eead4, roughness: 0.6 });
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xf5cfa0, roughness: 0.65 });
+            const hairMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.8 });
+
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.24, 0.62, 16), gownMat);
+            torso.position.y = 1.1;
+            torso.castShadow = true;
+            patientBodyPivot.add(torso);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 16), skinMat);
+            head.position.y = 1.58;
+            head.castShadow = true;
+            patientBodyPivot.add(head);
+
+            const hair = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+            hair.position.y = 1.59;
+            patientBodyPivot.add(hair);
+
+            const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.5, 10), skinMat);
+            armL.position.set(-0.27, 1.14, 0);
+            patientBodyPivot.add(armL);
+
+            const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.5, 10), skinMat);
+            armR.position.set(0.27, 1.14, 0);
+            patientBodyPivot.add(armR);
+
+            const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.062, 0.78, 12), gownMat);
+            legL.position.set(-0.11, 0.39, 0);
+            patientBodyPivot.add(legL);
+
+            const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.062, 0.78, 12), gownMat);
+            legR.position.set(0.11, 0.39, 0);
+            patientBodyPivot.add(legR);
+
+            scene.add(patientGroup);
+        }
+
+        // ==================== التحكم بالكاميرا، اللمس، وحلقة التحديث ====================
+        function setupCameraTouchMouseControls() {
+            let dragging = false;
+            let lastX = 0;
+            let lastY = 0;
+            let pinchStartDist = 0;
+            let pinchStartZoom = camOrbit.distance;
+
+            const dom = renderer && renderer.domElement ? renderer.domElement : window;
+
+            dom.addEventListener('pointerdown', (e) => {
+                if (joystickInput.active) return;
+                dragging = true;
+                lastX = e.clientX;
+                lastY = e.clientY;
+                camOrbit.zoomingToPanel = false;
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!dragging || joystickInput.active) return;
+                const dx = e.clientX - lastX;
+                const dy = e.clientY - lastY;
+                lastX = e.clientX;
+                lastY = e.clientY;
+
+                camOrbit.yaw -= dx * 0.007;
+                camOrbit.pitch = THREE.MathUtils.clamp(camOrbit.pitch + dy * 0.006, 0.1, 1.25);
+            });
+
+            window.addEventListener('pointerup', () => {
+                dragging = false;
+            });
+
+            dom.addEventListener('touchstart', (e) => {
+                if (e.touches && e.touches.length === 2) {
+                    const dx = e.touches[0].clientX - e.touches[1].clientX;
+                    const dy = e.touches[0].clientY - e.touches[1].clientY;
+                    pinchStartDist = Math.hypot(dx, dy);
+                    pinchStartZoom = camOrbit.distance;
+                }
+            }, { passive: true });
+
+            dom.addEventListener('touchmove', (e) => {
+                if (e.touches && e.touches.length === 2 && pinchStartDist > 0) {
+                    const dx = e.touches[0].clientX - e.touches[1].clientX;
+                    const dy = e.touches[0].clientY - e.touches[1].clientY;
+                    const dist = Math.hypot(dx, dy);
+                    const scale = pinchStartDist / Math.max(1, dist);
+                    camOrbit.distance = THREE.MathUtils.clamp(pinchStartZoom * scale, 2.0, 12.0);
+                }
+            }, { passive: true });
+
+            dom.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                camOrbit.distance = THREE.MathUtils.clamp(camOrbit.distance + e.deltaY * 0.004, 2.0, 12.0);
+            }, { passive: false });
+        }
+
+        function updateJoystickMovement(dt) {
+            if (!state.activeJoystickTarget || !joystickInput.active) return;
+            autoWalkToRoom = false;
+            const mag = Math.hypot(joystickInput.x, joystickInput.y);
+            if (mag < 0.06) return;
+
+            const speed = (state.activeJoystickTarget === 'patient' ? 2.1 : 3.2) * dt;
+            const moveX = joystickInput.x * speed;
+            const moveZ = joystickInput.y * speed;
+
+            if (state.activeJoystickTarget === 'tech') {
+                techTarget.pos.x = THREE.MathUtils.clamp(techTarget.pos.x + moveX, -6.2, 6.2);
+                techTarget.pos.z = THREE.MathUtils.clamp(techTarget.pos.z + moveZ, -8.4, 8.4);
+                techTarget.rotY = Math.atan2(joystickInput.x, joystickInput.y);
+            } else if (state.activeJoystickTarget === 'patient' && patientGroup && patientGroup.visible) {
+                patientTarget.pos.x = THREE.MathUtils.clamp(patientTarget.pos.x + moveX, -3.2, 3.2);
+                patientTarget.pos.z = THREE.MathUtils.clamp(patientTarget.pos.z + moveZ, -2.8, 1.8);
+                patientTarget.rotY = Math.atan2(joystickInput.x, joystickInput.y);
+            }
+        }
+
+        function updateEntitiesAndCamera(dt) {
+            updateJoystickMovement(dt);
+
+            if (techGroup) {
+                const prevX = techGroup.position.x;
+                const prevZ = techGroup.position.z;
+
+                if (autoWalkToRoom) {
+                    const dx = techTarget.pos.x - techGroup.position.x;
+                    const dz = techTarget.pos.z - techGroup.position.z;
+                    const dist = Math.hypot(dx, dz);
+                    const walkSpeed = 2.65;
+                    if (dist > 0.05) {
+                        const step = Math.min(dist, walkSpeed * dt);
+                        techGroup.position.x += (dx / dist) * step;
+                        techGroup.position.z += (dz / dist) * step;
+                        techTarget.rotY = Math.atan2(dx, dz);
+                    } else {
+                        techGroup.position.x = techTarget.pos.x;
+                        techGroup.position.z = techTarget.pos.z;
+                        autoWalkToRoom = false;
+                        if (state.currentRoom === 'waiting') techTarget.rotY = 0.3;
+                        else if (state.currentRoom === 'xray') techTarget.rotY = -0.65;
+                        else if (state.currentRoom === 'control') techTarget.rotY = Math.PI;
+                    }
+                } else {
+                    techGroup.position.x = THREE.MathUtils.lerp(techGroup.position.x, techTarget.pos.x, Math.min(1, dt * 10));
+                    techGroup.position.z = THREE.MathUtils.lerp(techGroup.position.z, techTarget.pos.z, Math.min(1, dt * 10));
+                }
+
+                techGroup.position.x = THREE.MathUtils.clamp(techGroup.position.x, -6.2, 6.2);
+                techGroup.position.z = THREE.MathUtils.clamp(techGroup.position.z, -8.4, 8.4);
+
+                let diffRot = techTarget.rotY - techGroup.rotation.y;
+                while (diffRot > Math.PI) diffRot -= Math.PI * 2;
+                while (diffRot < -Math.PI) diffRot += Math.PI * 2;
+                techGroup.rotation.y += diffRot * Math.min(1, dt * 10);
+
+                const movedDist = Math.hypot(techGroup.position.x - prevX, techGroup.position.z - prevZ);
+                if (movedDist > 0.0015) {
+                    walkCycleTime += dt * 11.5;
+                    const swing = Math.sin(walkCycleTime) * 0.58;
+                    if (techLegL) techLegL.rotation.x = swing;
+                    if (techLegR) techLegR.rotation.x = -swing;
+                    if (techArmL) techArmL.rotation.x = -swing * 0.72;
+                    if (techArmR) techArmR.rotation.x = swing * 0.72;
+                } else {
+                    if (techLegL) techLegL.rotation.x = THREE.MathUtils.lerp(techLegL.rotation.x, 0, Math.min(1, dt * 12));
+                    if (techLegR) techLegR.rotation.x = THREE.MathUtils.lerp(techLegR.rotation.x, 0, Math.min(1, dt * 12));
+                    if (techArmL) techArmL.rotation.x = THREE.MathUtils.lerp(techArmL.rotation.x, 0, Math.min(1, dt * 12));
+                    if (techArmR) techArmR.rotation.x = THREE.MathUtils.lerp(techArmR.rotation.x, 0, Math.min(1, dt * 12));
+                }
+            }
+
+            if (patientGroup && patientGroup.visible) {
+                patientGroup.position.lerp(patientTarget.pos, Math.min(1, dt * 7));
+                if (patientBodyPivot) {
+                    patientBodyPivot.rotation.x = THREE.MathUtils.lerp(patientBodyPivot.rotation.x, patientTarget.rotX, Math.min(1, dt * 7));
+                    patientBodyPivot.rotation.y = THREE.MathUtils.lerp(patientBodyPivot.rotation.y, patientTarget.rotY, Math.min(1, dt * 7));
+                    patientBodyPivot.rotation.z = THREE.MathUtils.lerp(patientBodyPivot.rotation.z, patientTarget.rotZ, Math.min(1, dt * 7));
+                }
+            }
+
+            if (tubeGroup) {
+                tubeGroup.position.lerp(tubeTarget.pos, Math.min(1, dt * 8));
+                if (tubeYawPivot) {
+                    tubeYawPivot.rotation.y = THREE.MathUtils.lerp(tubeYawPivot.rotation.y, tubeTarget.yaw, Math.min(1, dt * 8));
+                }
+                if (tubePitchPivot) {
+                    tubePitchPivot.rotation.x = THREE.MathUtils.lerp(tubePitchPivot.rotation.x, tubeTarget.pitch, Math.min(1, dt * 8));
+                }
+            }
+
+            if (controlDoorPivot) {
+                const targetAngle = state.controlDoorOpen ? -1.45 : 0;
+                controlDoorPivot.rotation.y = THREE.MathUtils.lerp(controlDoorPivot.rotation.y, targetAngle, Math.min(1, dt * 6));
+            }
+
+            if (camera) {
+                if (camOrbit.zoomingToPanel) {
+                    const panelFocus = new THREE.Vector3(1.3, 1.55, -7.1);
+                    camera.position.lerp(panelFocus, Math.min(1, dt * 5));
+                    camera.lookAt(1.3, 1.55, -9.04);
+                } else if (state.thirdPerson) {
+                    const focusNode = (state.activeJoystickTarget === 'patient' && patientGroup && patientGroup.visible)
+                        ? patientGroup
+                        : techGroup;
+                    if (focusNode) {
+                        const desiredTarget = new THREE.Vector3(focusNode.position.x, 1.25, focusNode.position.z);
+                        camOrbit.target.lerp(desiredTarget, Math.min(1, dt * 7));
+                        const dist = 2.8;
+                        const cx = THREE.MathUtils.clamp(camOrbit.target.x + Math.sin(camOrbit.yaw) * Math.cos(camOrbit.pitch) * dist, -6.5, 6.5);
+                        const cy = THREE.MathUtils.clamp(camOrbit.target.y + Math.sin(camOrbit.pitch) * dist, 0.85, 3.2);
+                        const cz = THREE.MathUtils.clamp(camOrbit.target.z + Math.cos(camOrbit.yaw) * Math.cos(camOrbit.pitch) * dist, -8.7, 9.2);
+                        camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 7));
+                        camera.lookAt(camOrbit.target);
+                    }
+                } else {
+                    const cx = THREE.MathUtils.clamp(camOrbit.target.x + Math.sin(camOrbit.yaw) * Math.cos(camOrbit.pitch) * camOrbit.distance, -6.5, 6.5);
+                    const cy = THREE.MathUtils.clamp(camOrbit.target.y + Math.sin(camOrbit.pitch) * camOrbit.distance, 0.85, 3.3);
+                    const cz = THREE.MathUtils.clamp(camOrbit.target.z + Math.cos(camOrbit.yaw) * Math.cos(camOrbit.pitch) * camOrbit.distance, -8.7, 9.2);
+                    camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 6));
+                    camera.lookAt(camOrbit.target);
+                }
+            }
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            if (!container || !camera || !renderer) return;
+            const w = container.clientWidth || window.innerWidth;
+            const h = container.clientHeight || window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+
+        let lastFrameTime = performance.now();
+        function animateLoop(now = performance.now()) {
+            requestAnimationFrame(animateLoop);
+            const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+            lastFrameTime = now;
+
+            updateEntitiesAndCamera(dt);
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            refreshPatientUI();
+            initThreeScene();
+        });
+    </script>
+</body>
+</html>
