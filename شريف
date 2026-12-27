@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>محاكاة قسم الأشعة السينية ثلاثية الأبعاد — Tech X-Ray</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070b14;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    }
+
+    #sim-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    #top-bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 30;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .nav-pill {
+      pointer-events: auto;
+      touch-action: manipulation;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #f1f5f9;
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .nav-pill:hover {
+      background: rgba(2, 132, 199, 0.45);
+      border-color: #38bdf8;
+    }
+
+    .nav-pill.active {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      border-color: #7dd3fc;
+      color: #ffffff;
+    }
+
+    #room-badge {
+      pointer-events: none;
+      margin-right: auto;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      color: #fde68a;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    #move-stick-zone, #cam-stick-zone {
+      position: fixed;
+      bottom: 22px;
+      width: 128px;
+      height: 128px;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    #move-stick-zone { left: 22px; }
+    #cam-stick-zone { right: 22px; }
+
+    .stick-base {
+      position: relative;
+      width: 108px;
+      height: 108px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.62);
+      border: 2px solid rgba(56, 189, 248, 0.5);
+      box-shadow: inset 0 0 20px rgba(2, 132, 199, 0.25), 0 8px 24px rgba(0, 0, 0, 0.5);
+      touch-action: none;
+    }
+
+    .stick-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 44px;
+      height: 44px;
+      margin-top: -22px;
+      margin-left: -22px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #7dd3fc, #0284c7);
+      border: 2px solid #e0f2fe;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.65);
+    }
+
+    .cam-knob {
+      background: radial-gradient(circle at 35% 30%, #bae6fd, #0ea5e9);
+    }
+
+    .stick-label {
+      margin-top: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(226, 232, 240, 0.9);
+    }
+
+    #error-banner {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: #0f172a;
+      color: #f8fafc;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      text-align: center;
+      padding: 24px;
+    }
+
+    #tech-xray-splash {
+      position: fixed;
+      inset: 0;
+      background-color: #0b192c;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 999999;
+      padding: 16px;
+      text-align: center;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    #tech-xray-splash .splash-card {
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 20px 28px;
+      width: 100%;
+      max-width: 320px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.45);
+      margin-bottom: 18px;
+    }
+
+    #tech-xray-splash .start-btn {
+      background: rgba(118, 194, 214, 0.16);
+      color: #ffffff;
+      border: 2px solid #5ba8be;
+      border-radius: 50px;
+      padding: 12px 36px;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #dicom-result-viewer {
+      display: none;
+      position: fixed;
+      top: 112px;
+      left: 14px;
+      width: 245px;
+      max-height: 80vh;
+      overflow-y: auto;
+      background: rgba(6, 10, 18, 0.94);
+      border: 1px solid #38bdf8;
+      border-radius: 12px;
+      padding: 8px;
+      color: #f8fafc;
+      z-index: 46;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.75);
+    }
+
+    @media (orientation: landscape) and (max-height: 550px) {
+      #dicom-result-viewer {
+        top: 58px;
+        left: 12px;
+        width: 410px;
+        max-width: 68vw;
+        display: none;
+        grid-template-columns: 135px 1fr;
+        gap: 6px 8px;
+        align-items: start;
+      }
+      #dicom-result-viewer.open-landscape {
+        display: grid;
+      }
+      #dicom-canvas {
+        width: 135px;
+        height: 135px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sim-canvas"></canvas>
+
+  <div id="error-banner">
+    <h2 style="margin:0 0 10px;color:#38bdf8;">تعذر تحميل محرك الرسوميات ثلاثية الأبعاد</h2>
+    <p style="margin:0;color:#cbd5e1;font-size:14px;">يرجى التحقق من الاتصال بالإنترنت وإعادة تحميل الصفحة.</p>
+  </div>
+
+  <!-- شاشة البداية -->
+  <div id="tech-xray-splash">
+    <div class="splash-card">
+      <div style="font-size:30px;font-weight:800;direction:ltr;">
+        <span style="color:#13243a;">Tech </span><span style="color:#0284c7;">X</span><span style="color:#13243a;">-Ray</span>
+      </div>
+      <div style="color:#475569;font-size:13px;margin-top:6px;">3D Radiology Simulation</div>
+    </div>
+    <div style="font-size:26px;font-weight:800;color:#fff;margin-bottom:6px;">Tech <span style="color:#7dd3fc;">X-Ray</span></div>
+    <div style="font-size:15px;color:#e2e8f0;margin-bottom:20px;">محاكاة الأشعة الطبية التفاعلية</div>
+    <button id="btn-start-simulation" type="button" class="start-btn">يلا بينا نبلش 🚀</button>
+  </div>
+
+  <!-- الشريط العلوي -->
+  <div id="top-bar">
+    <button id="btn-room-xray" type="button" class="nav-pill">🩻 غرفة X-Ray</button>
+    <button id="btn-room-ct" type="button" class="nav-pill">🌀 غرفة CT</button>
+    <button id="btn-room-ct-ctrl" type="button" class="nav-pill">🖥️ تحكم CT</button>
+    <button id="btn-room-waiting" type="button" class="nav-pill">🪑 صالة الانتظار</button>
+    <button id="btn-room-exterior" type="button" class="nav-pill">🏥 الساحة الخارجية</button>
+    <button id="btn-cam-mode" type="button" class="nav-pill">🎥 3rd 360°</button>
+    <button id="btn-unstuck" type="button" class="nav-pill">🔄 إعادة التموضع</button>
+    <div id="room-badge">الموقع: الممر الرئيسي</div>
+  </div>
+
+  <!-- عصا التحكم اليسرى -->
+  <div id="move-stick-zone">
+    <div id="move-base" class="stick-base">
+      <div id="move-knob" class="stick-knob"></div>
+    </div>
+    <div id="move-label" class="stick-label">MOVE 0%</div>
+  </div>
+
+  <!-- عصا التحكم اليمنى -->
+  <div id="cam-stick-zone">
+    <div id="cam-base" class="stick-base">
+      <div id="cam-knob" class="stick-knob cam-knob"></div>
+    </div>
+    <div class="stick-label">CAMERA 360°</div>
+  </div>
+
+  <!-- لوحة البروتوكولات والأجهزة -->
+  <button id="btn-open-protocols" type="button" style="position:fixed;top:62px;left:14px;background:rgba(15,23,42,0.86);color:#fff;border:1px solid rgba(56,189,248,0.65);border-radius:20px;padding:6px 12px;font-weight:700;font-size:11.5px;z-index:40;cursor:pointer;">
+    🎛️ الأجهزة والوضعيات
+  </button>
+
+  <div id="panel-protocols" style="display:none;position:fixed;bottom:158px;right:14px;background:rgba(10,15,28,0.88);backdrop-filter:blur(12px);border:1px solid rgba(56,189,248,0.5);border-radius:14px;padding:10px;color:#fff;z-index:45;width:285px;max-width:85vw;max-height:52vh;overflow-y:auto;font-size:11px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;border-bottom:1px solid #1e293b;padding-bottom:5px;">
+      <strong style="color:#38bdf8;font-size:12px;">موسوعة الوضعيات السريرية</strong>
+      <button id="btn-close-protocols" type="button" style="background:#ef4444;color:#fff;border:none;border-radius:6px;padding:2px 8px;font-size:10px;cursor:pointer;">إغلاق</button>
+    </div>
+
+    <div style="margin-bottom:6px;">
+      <label style="color:#94a3b8;font-size:10px;">القسم التشريحي:</label>
+      <select id="select-region" style="width:100%;padding:5px;margin-top:2px;background:#1e293b;color:#fff;border:1px solid #38bdf8;border-radius:6px;font-size:10.5px;">
+        <option value="upper">الأطراف العلوية (Upper Extremities)</option>
+        <option value="lower">الأطراف السفلية والحوض (Lower & Pelvis)</option>
+        <option value="chest" selected>الصدر والبطن (Chest & Abdomen)</option>
+        <option value="spine">العمود الفقري (Spine)</option>
+        <option value="skull">الرأس والوجه (Skull & Facial)</option>
+      </select>
+    </div>
+
+    <div style="margin-bottom:8px;">
+      <label style="color:#94a3b8;font-size:10px;">الوضعية:</label>
+      <select id="select-sub-protocol" style="width:100%;padding:5px;margin-top:2px;background:#1e293b;color:#fff;border:1px solid #eab308;border-radius:6px;font-size:10.5px;"></select>
+    </div>
+
+    <div id="ctrl-xray-box" style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;">
+      <button type="button" data-cmd="tubeLeft" style="padding:5px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;cursor:pointer;">تيوب يسار</button>
+      <button type="button" data-cmd="tubeRight" style="padding:5px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;cursor:pointer;">تيوب يمين</button>
+      <button type="button" data-cmd="tubeTilt" style="padding:5px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;cursor:pointer;">تدوير التيوب</button>
+      <button type="button" data-cmd="tableLeft" style="padding:5px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;cursor:pointer;">طاولة يسار</button>
+      <button type="button" data-cmd="tableRight" style="padding:5px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;cursor:pointer;">طاولة يمين</button>
+      <button type="button" data-cmd="standMove" style="padding:5px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;cursor:pointer;">ستاند ↕</button>
+      <button type="button" data-cmd="xrayLight" style="padding:5px;background:#ca8a04;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;">ضوء السنتر</button>
+      <button type="button" data-cmd="xrayExpose" style="grid-column:span 2;padding:5px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;">⚡ إطلاق الأشعة</button>
+    </div>
+
+    <div id="ctrl-ct-box" style="display:none;grid-template-columns:repeat(3,1fr);gap:4px;">
+      <button type="button" data-cmd="ctIn" style="padding:5px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;cursor:pointer;">إدخال ▲</button>
+      <button type="button" data-cmd="ctOut" style="padding:5px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;cursor:pointer;">إخراج ▼</button>
+      <button type="button" data-cmd="ctLaser" style="padding:5px;background:#dc2626;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;">ليزر 🔴</button>
+      <button type="button" data-cmd="ctScan" style="grid-column:span 3;padding:6px;background:#0284c7;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;">🌀 بدء المسح CT</button>
+    </div>
+
+    <div id="sim-status-msg" style="margin-top:8px;text-align:center;color:#7dd3fc;font-weight:700;font-size:10.5px;">الحالة جاهزة للتصوير</div>
+  </div>
+
+  <!-- شاشة DICOM -->
+  <div id="dicom-result-viewer">
+    <div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:4px;margin-bottom:6px;">
+      <span style="color:#38bdf8;font-weight:700;font-size:11px;">🖥️ شاشة العرض (DICOM)</span>
+      <button id="close-dicom-btn" type="button" style="background:#ef4444;color:#fff;border:none;border-radius:4px;padding:1px 6px;font-size:10px;cursor:pointer;">✕</button>
+    </div>
+    <canvas id="dicom-canvas" width="220" height="220" style="width:100%;height:185px;background:#000;border-radius:6px;border:1px solid #334155;display:block;"></canvas>
+    <div id="dicom-meta-info" style="margin-top:6px;font-size:10px;color:#94a3b8;line-height:1.4;"></div>
+    <div id="criteria-eval-box" style="margin-top:6px;padding-top:6px;border-top:1px dashed #334155;font-size:10.5px;">
+      <div style="color:#4ade80;font-weight:700;margin-bottom:3px;">📋 تقييم الكرايتيريا:</div>
+      <div style="color:#cbd5e1;margin-bottom:6px;">السنتر والتباين مطابق للمعايير ✓</div>
+      <button id="btn-finish-patient" type="button" style="width:100%;padding:6px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;">✅ اعتماد ومغادرة المريض</button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // إغلاق شاشة البداية
+      const splash = document.getElementById('tech-xray-splash');
+      const startBtn = document.getElementById('btn-start-simulation');
+      if (startBtn && splash) {
+        startBtn.addEventListener('click', function () {
+          splash.style.opacity = '0';
+          splash.style.visibility = 'hidden';
+          setTimeout(function () {
+            if (splash.parentNode) splash.parentNode.removeChild(splash);
+          }, 500);
+        });
+      }
+
+      if (typeof THREE === 'undefined') {
+        const errBanner = document.getElementById('error-banner');
+        if (errBanner) errBanner.style.display = 'flex';
+        return;
+      }
+
+      // 1. المشهد والكاميرا والريندر
+      const canvas = document.getElementById('sim-canvas');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xcbd5e1);
+      scene.fog = new THREE.FogExp2(0xdbeafe, 0.006);
+
+      const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 220);
+      camera.position.set(0, 3.2, 6.5);
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+      } catch (e) {
+        const errBanner = document.getElementById('error-banner');
+        if (errBanner) errBanner.style.display = 'flex';
+        return;
+      }
+
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.25;
+
+      function updateRendererSize() {
+        const w = window.innerWidth || document.documentElement.clientWidth || 800;
+        const h = window.innerHeight || document.documentElement.clientHeight || 600;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        renderer.setSize(w, h, false);
+      }
+
+      // 2. الإضاءة والأرضية
+      scene.add(new THREE.HemisphereLight(0xf8fafc, 0x334155, 1.05));
+
+      const sunLight = new THREE.DirectionalLight(0xffffff, 1.75);
+      sunLight.position.set(18, 28, 22);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(1024, 1024);
+      scene.add(sunLight);
+
+      const xrayRoomLight = new THREE.PointLight(0xe0f2fe, 1.1, 18);
+      xrayRoomLight.position.set(0, 3.4, -10.5);
+      scene.add(xrayRoomLight);
+
+      const ctRoomLight = new THREE.PointLight(0xe0f2fe, 1.1, 18);
+      ctRoomLight.position.set(11, 3.4, -10.5);
+      scene.add(ctRoomLight);
+
+      const hospitalFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(34, 24),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.1 })
+      );
+      hospitalFloor.rotation.x = -Math.PI / 2;
+      hospitalFloor.position.set(4.5, 0.01, -4.5);
+      hospitalFloor.receiveShadow = true;
+      scene.add(hospitalFloor);
+
+      const groundPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(240, 240),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88 })
+      );
+      groundPlane.rotation.x = -Math.PI / 2;
+      groundPlane.receiveShadow = true;
+      scene.add(groundPlane);
+
+      // 3. التصادم والأبواب
+      const solidColliders = [];
+      const doubleModernDoors = [];
+
+      function makeWallSolid(mesh, isDoor) {
+        mesh.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(mesh);
+        const entry = { mesh: mesh, box: box, isDoor: !!isDoor, isOpen: false };
+        solidColliders.push(entry);
+        return entry;
+      }
+
+      function createDoubleDoor(x, z, width) {
+        const w = width || 3.4;
+        const doorGroup = new THREE.Group();
+        doorGroup.position.set(x, 0, z);
+        scene.add(doorGroup);
+
+        const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.5 });
+        const leafW = w / 2 - 0.04;
+
+        const leftGroup = new THREE.Group();
+        leftGroup.position.set(-leafW / 2, 1.3, 0);
+        const leftMesh = new THREE.Mesh(new THREE.BoxGeometry(leafW, 2.55, 0.08), glassMat);
+        leftGroup.add(leftMesh);
+        doorGroup.add(leftGroup);
+
+        const rightGroup = new THREE.Group();
+        rightGroup.position.set(leafW / 2, 1.3, 0);
+        const rightMesh = new THREE.Mesh(new THREE.BoxGeometry(leafW, 2.55, 0.08), glassMat);
+        rightGroup.add(rightMesh);
+        doorGroup.add(rightGroup);
+
+        const leftCol = makeWallSolid(leftMesh, true);
+        const rightCol = makeWallSolid(rightMesh, true);
+
+        doubleModernDoors.push({
+          system: doorGroup,
+          triggerDistance: 4.2,
+          left: { group: leftGroup, mesh: leftMesh, closedX: -leafW / 2, openX: -leafW * 1.45, collider: leftCol },
+          right: { group: rightGroup, mesh: rightMesh, closedX: leafW / 2, openX: leafW * 1.45, collider: rightCol }
+        });
+      }
+
+      createDoubleDoor(0, -5, 3.4);
+      createDoubleDoor(11, -5, 3.4);
+      createDoubleDoor(4.3, 6.8, 3.4);
+
+      // 4. الجدران والسقف
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55 });
+      function addWall(w, h, d, x, z) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+        mesh.position.set(x, h / 2, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+        makeWallSolid(mesh, false);
+      }
+
+      const wallH = 4.2;
+      addWall(27.6, wallH, 0.35, 5.0, -15.5);
+      addWall(0.35, wallH, 22.6, -8.5, -4.5);
+      addWall(0.35, wallH, 22.6, 18.5, -4.5);
+      addWall(6.5, wallH, 0.35, -5.0, -5);
+      addWall(7.5, wallH, 0.35, 5.5, -5);
+      addWall(5.5, wallH, 0.35, 15.5, -5);
+      addWall(0.35, wallH, 10.5, 5.5, -10.2);
+      addWall(11.1, wallH, 0.35, -3.0, 6.8);
+      addWall(12.5, wallH, 0.35, 12.3, 6.8);
+
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(27.8, 0.35, 23.1),
+        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65 })
+      );
+      roof.position.set(5.0, wallH + 0.15, -4.35);
+      scene.add(roof);
+
+      // 5. أجهزة X-Ray و CT
+      const blackBodyMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.3, metalness: 0.5 });
+      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+      const laserMat = new THREE.MeshBasicMaterial({ color: 0xff1e1e, transparent: true, opacity: 0.85 });
+
+      const xraySim = { group: new THREE.Group(), tableTop: null, tubeArm: null, tubeHead: null, wallBucky: null, beam: null, isLightOn: false, standDir: 1 };
+      xraySim.group.position.set(0, 0, -10.5);
+      scene.add(xraySim.group);
+
+      const xrayBase = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.75, 0.7), blackBodyMat);
+      xrayBase.position.set(0, 0.375, 0);
+      xraySim.group.add(xrayBase);
+      makeWallSolid(xrayBase, false);
+
+      xraySim.tableTop = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.85), blackBodyMat);
+      xraySim.tableTop.position.set(0, 0.82, 0);
+      xraySim.group.add(xraySim.tableTop);
+
+      xraySim.tubeArm = new THREE.Group();
+      xraySim.tubeArm.position.set(0, 2.2, 0);
+      xraySim.tubeHead = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.35), blackBodyMat);
+      const beamGeo = new THREE.ConeGeometry(0.45, 1.3, 4, 1, true);
+      beamGeo.rotateY(Math.PI / 4);
+      xraySim.beam = new THREE.Mesh(beamGeo, beamMat);
+      xraySim.beam.position.y = -0.85;
+      xraySim.beam.visible = false;
+      xraySim.tubeArm.add(xraySim.tubeHead, xraySim.beam);
+      xraySim.group.add(xraySim.tubeArm);
+
+      xraySim.wallBucky = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.7, 0.7), blackBodyMat);
+      xraySim.wallBucky.position.set(2.1, 1.45, 0);
+      xraySim.group.add(xraySim.wallBucky);
+
+      const ctSim = { group: new THREE.Group(), innerRing: null, couch: null, laser: null, isScanning: false, isLaserOn: false };
+      ctSim.group.position.set(11, 0, -10.5);
+      scene.add(ctSim.group);
+
+      const gantry = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.38, 20, 40), blackBodyMat);
+      gantry.position.set(0, 1.45, -1.2);
+      ctSim.group.add(gantry);
+      makeWallSolid(gantry, false);
+
+      ctSim.innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.06, 12, 32), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8 }));
+      ctSim.innerRing.position.set(0, 1.45, -1.2);
+      ctSim.group.add(ctSim.innerRing);
+
+      ctSim.laser = new THREE.Mesh(new THREE.RingGeometry(0.02, 0.78, 32), laserMat);
+      ctSim.laser.position.set(0, 1.45, -1.2);
+      ctSim.laser.visible = false;
+      ctSim.group.add(ctSim.laser);
+
+      ctSim.couch = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.1, 2.8), blackBodyMat);
+      ctSim.couch.position.set(0, 0.9, 1.1);
+      ctSim.group.add(ctSim.couch);
+
+      // 6. غرفة تحكم CT مدمجة وآمنة
+      function buildSolidCTControlRoom(existingScene, roomPosition) {
+        try {
+          const old = existingScene.getObjectByName('Solid_CT_Control_Room');
+          if (old) existingScene.remove(old);
+
+          const roomGroup = new THREE.Group();
+          roomGroup.name = 'Solid_CT_Control_Room';
+          roomGroup.position.set(roomPosition.x, roomPosition.y, roomPosition.z);
+
+          const wallCtrlMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.8 });
+          const deskMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+          const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xa3e635, transparent: true, opacity: 0.25 });
+
+          const backW = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.0, 0.25), wallCtrlMat);
+          backW.position.set(0, 1.5, 2.5);
+          const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.0, 2.5), wallCtrlMat);
+          sideL.position.set(-2.5, 1.5, 1.25);
+          const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.0, 2.5), wallCtrlMat);
+          sideR.position.set(2.5, 1.5, 1.25);
+          const winGlass = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.1, 0.06), glassMat);
+          winGlass.position.set(-0.6, 1.55, 0);
+          const desk = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.8), deskMat);
+          desk.position.set(-0.4, 0.85, 1.1);
+
+          roomGroup.add(backW, sideL, sideR, winGlass, desk);
+          existingScene.add(roomGroup);
+          makeWallSolid(backW, false);
+          makeWallSolid(sideL, false);
+          makeWallSolid(sideR, false);
+        } catch (err) {
+          // تجاهل آمن
+        }
+      }
+      buildSolidCTControlRoom(scene, { x: 13.8, y: 0, z: -13.8 });
+
+      // 7. بيئة خارجية مدمجة (مبانٍ ومواقف وأشجار)
+      (function buildRealisticExterior(existingScene) {
+        try {
+          const extGroup = new THREE.Group();
+          extGroup.name = 'Realistic_Exterior_Addon';
+
+          // سماء متدرجة واقعية
+          const skyCanvas = document.createElement('canvas');
+          skyCanvas.width = 256;
+          skyCanvas.height = 256;
+          const sctx = skyCanvas.getContext('2d');
+          const skyGrad = sctx.createLinearGradient(0, 0, 0, 256);
+          skyGrad.addColorStop(0, '#1d4ed8');
+          skyGrad.addColorStop(0.55, '#7dd3fc');
+          skyGrad.addColorStop(1, '#e2e8f0');
+          sctx.fillStyle = skyGrad;
+          sctx.fillRect(0, 0, 256, 256);
+          const skyDome = new THREE.Mesh(
+            new THREE.SphereGeometry(180, 24, 16),
+            new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(skyCanvas), side: THREE.BackSide, fog: false })
+          );
+          extGroup.add(skyDome);
+
+          const bMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.65 });
+          const roadMat = new THREE.MeshStandardMaterial({ color: 0x262932, roughness: 0.88 });
+          const treeMat = new THREE.MeshStandardMaterial({ color: 0x2d5a27, roughness: 0.85 });
+
+          const road = new THREE.Mesh(new THREE.PlaneGeometry(140, 10), roadMat);
+          road.rotation.x = -Math.PI / 2;
+          road.position.set(4.5, 0.015, 19);
+          extGroup.add(road);
+
+          const buildings = [
+            { x: -34, z: -24, w: 18, h: 20, d: 14 },
+            { x: 42, z: -24, w: 18, h: 22, d: 14 },
+            { x: 4.5, z: -38, w: 30, h: 24, d: 14 }
+          ];
+          buildings.forEach(function (b) {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), bMat);
+            m.position.set(b.x, b.h / 2, b.z);
+            extGroup.add(m);
+          });
+
+          // سيارات إسعاف في موقف الساحة الخارجية
+          function addAmbulance(x, z) {
+            const amb = new THREE.Group();
+            amb.position.set(x, 0, z);
+            const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.5, 4.4), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }));
+            body.position.y = 1.05;
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.28, 4.42), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+            stripe.position.y = 1.1;
+            const sirenR = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.2, 0.35), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            sirenR.position.set(-0.45, 1.9, 1.4);
+            const sirenB = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.2, 0.35), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+            sirenB.position.set(0.45, 1.9, 1.4);
+            amb.add(body, stripe, sirenR, sirenB);
+            extGroup.add(amb);
+          }
+          addAmbulance(23.5, 11.5);
+          addAmbulance(27.0, 11.5);
+
+          // أعمدة إنارة وأشجار
+          const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.3 });
+          [[-12, 12], [22, 12], [-14, 26], [24, 26]].forEach(function (pos) {
+            const crown = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3.4, 10), treeMat);
+            crown.position.set(pos[0], 3.5, pos[1]);
+            extGroup.add(crown);
+
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 5.2, 8), poleMat);
+            pole.position.set(pos[0] + 2.4, 2.6, pos[1]);
+            extGroup.add(pole);
+          });
+
+          existingScene.add(extGroup);
+        } catch (err) {
+          // تجاهل آمن
+        }
+      })(scene);
+
+      // 8. اللاعب والتصادم
+      const player = new THREE.Group();
+      player.position.set(0, 0, 1.8);
+      scene.add(player);
+
+      const pBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 1.1, 16), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+      pBody.position.y = 0.85;
+      pBody.castShadow = true;
+      const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), new THREE.MeshStandardMaterial({ color: 0xfde68a }));
+      pHead.position.y = 1.62;
+      player.add(pBody, pHead);
+
+      function updateDoorsAndCollisions(playerMesh, radius) {
+        doubleModernDoors.forEach(function (pair) {
+          const center = new THREE.Vector3();
+          pair.system.getWorldPosition(center);
+          const shouldOpen = playerMesh.position.distanceTo(center) < pair.triggerDistance;
+
+          [pair.left, pair.right].forEach(function (leaf) {
+            const targetX = shouldOpen ? leaf.openX : leaf.closedX;
+            leaf.group.position.x += (targetX - leaf.group.position.x) * 0.14;
+            leaf.collider.isOpen = Math.abs(leaf.group.position.x - leaf.openX) < 0.55;
+            leaf.mesh.updateMatrixWorld(true);
+            leaf.collider.box.setFromObject(leaf.mesh);
+          });
+        });
+
+        const pBox = new THREE.Box3(
+          new THREE.Vector3(playerMesh.position.x - radius, 0, playerMesh.position.z - radius),
+          new THREE.Vector3(playerMesh.position.x + radius, 1.9, playerMesh.position.z + radius)
+        );
+
+        solidColliders.forEach(function (item) {
+          if (item.isDoor && item.isOpen) return;
+          if (pBox.intersectsBox(item.box)) {
+            const c = new THREE.Vector3();
+            item.box.getCenter(c);
+            const ox = Math.min(pBox.max.x - item.box.min.x, item.box.max.x - pBox.min.x);
+            const oz = Math.min(pBox.max.z - item.box.min.z, item.box.max.z - pBox.min.z);
+            if (ox < oz) playerMesh.position.x += playerMesh.position.x > c.x ? ox : -ox;
+            else playerMesh.position.z += playerMesh.position.z > c.z ? oz : -oz;
+          }
+        });
+      }
+
+      // 9. لوحة البروتوكولات و DICOM
+      const DB = {
+        upper: [['اليد PA/Oblique', 'x', 'السنتر: المفصل المشطي السلامي الثالث'], ['الرسغ PA/Lat', 'x', 'السنتر: منتصف عظام الرسغ']],
+        lower: [['الركبة AP/Lat', 't', 'السنتر: أسفل قمة الرضفة'], ['الحوض AP', 't', 'السنتر: منتصف الحوض']],
+        chest: [['الصدر PA', 's', 'السنتر: الفقرة الصدرية T7'], ['مقطعية الصدر CT', 'c', 'CT: خط الليزر عند الثلمة الوداجية']],
+        spine: [['الفقرات القطنية', 't', 'السنتر: L4-L5'], ['الفقرات العنقية', 's', 'السنتر: C4']],
+        skull: [['الجمجمة PA/Lat', 's', 'السنتر: فوق الصماخ السمعي'], ['مقطعية الدماغ CT', 'c', 'CT: موازٍ للخط الحجاجي الصماخي']]
+      };
+
+      const panel = document.getElementById('panel-protocols');
+      const regionSel = document.getElementById('select-region');
+      const subSel = document.getElementById('select-sub-protocol');
+      const xrayBox = document.getElementById('ctrl-xray-box');
+      const ctBox = document.getElementById('ctrl-ct-box');
+      const statusMsg = document.getElementById('sim-status-msg');
+      const dicomBox = document.getElementById('dicom-result-viewer');
+
+      function populateSub() {
+        const list = DB[regionSel.value] || [];
+        subSel.innerHTML = '';
+        list.forEach(function (row, i) {
+          const opt = document.createElement('option');
+          opt.value = String(i);
+          opt.textContent = row[0];
+          subSel.appendChild(opt);
+        });
+        const isCT = list[0] && list[0][1] === 'c';
+        xrayBox.style.display = isCT ? 'none' : 'grid';
+        ctBox.style.display = isCT ? 'grid' : 'none';
+        if (list[0]) statusMsg.textContent = list[0][2];
+      }
+
+      document.getElementById('btn-open-protocols').addEventListener('click', function () {
+        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+      });
+      document.getElementById('btn-close-protocols').addEventListener('click', function () {
+        panel.style.display = 'none';
+      });
+      regionSel.addEventListener('change', populateSub);
+      subSel.addEventListener('change', function () {
+        const list = DB[regionSel.value] || [];
+        const row = list[parseInt(subSel.value, 10) || 0];
+        if (!row) return;
+        const isCT = row[1] === 'c';
+        xrayBox.style.display = isCT ? 'none' : 'grid';
+        ctBox.style.display = isCT ? 'grid' : 'none';
+        statusMsg.textContent = row[2];
+      });
+      populateSub();
+
+      function showDicom(title, isCT) {
+        const dCanvas = document.getElementById('dicom-canvas');
+        const ctx = dCanvas.getContext('2d');
+        ctx.fillStyle = '#020408';
+        ctx.fillRect(0, 0, 220, 220);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(110, 110, isCT ? 65 : 52, isCT ? 65 : 70, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(isCT ? 'CT AXIAL' : 'DR X-RAY', 140, 24);
+        document.getElementById('dicom-meta-info').innerHTML = '<strong>' + title + '</strong>';
+        dicomBox.style.display = 'block';
+        dicomBox.classList.add('open-landscape');
+      }
+
+      panel.addEventListener('click', function (e) {
+        const cmd = e.target.getAttribute('data-cmd');
+        if (!cmd) return;
+        const title = subSel.options[subSel.selectedIndex] ? subSel.options[subSel.selectedIndex].text : 'فحص';
+        if (cmd === 'tubeLeft') xraySim.tubeArm.position.x = Math.max(-1, xraySim.tubeArm.position.x - 0.2);
+        if (cmd === 'tubeRight') xraySim.tubeArm.position.x = Math.min(1.2, xraySim.tubeArm.position.x + 0.2);
+        if (cmd === 'tubeTilt') xraySim.tubeHead.rotation.z = xraySim.tubeHead.rotation.z === 0 ? Math.PI / 2 : 0;
+        if (cmd === 'tableLeft') xraySim.tableTop.position.x = Math.max(-0.5, xraySim.tableTop.position.x - 0.15);
+        if (cmd === 'tableRight') xraySim.tableTop.position.x = Math.min(0.5, xraySim.tableTop.position.x + 0.15);
+        if (cmd === 'standMove') {
+          xraySim.wallBucky.position.y += 0.25 * xraySim.standDir;
+          if (xraySim.wallBucky.position.y > 1.9 || xraySim.wallBucky.position.y < 0.9) xraySim.standDir *= -1;
+        }
+        if (cmd === 'xrayLight') {
+          xraySim.isLightOn = !xraySim.isLightOn;
+          xraySim.beam.visible = xraySim.isLightOn;
+        }
+        if (cmd === 'xrayExpose') {
+          xraySim.beam.visible = true;
+          xrayRoomLight.intensity = 2.6;
+          setTimeout(function () {
+            xrayRoomLight.intensity = 1.1;
+            xraySim.beam.visible = xraySim.isLightOn;
+            showDicom(title, false);
+          }, 400);
+        }
+        if (cmd === 'ctIn') ctSim.couch.position.z = Math.max(0.2, ctSim.couch.position.z - 0.25);
+        if (cmd === 'ctOut') ctSim.couch.position.z = Math.min(1.5, ctSim.couch.position.z + 0.25);
+        if (cmd === 'ctLaser') {
+          ctSim.isLaserOn = !ctSim.isLaserOn;
+          ctSim.laser.visible = ctSim.isLaserOn;
+        }
+        if (cmd === 'ctScan') {
+          ctSim.isScanning = !ctSim.isScanning;
+          if (ctSim.isScanning) {
+            setTimeout(function () { showDicom(title, true); }, 700);
+          }
+        }
+      });
+
+      document.getElementById('close-dicom-btn').addEventListener('click', function () {
+        dicomBox.style.display = 'none';
+        dicomBox.classList.remove('open-landscape');
+      });
+      document.getElementById('btn-finish-patient').addEventListener('click', function () {
+        dicomBox.style.display = 'none';
+        dicomBox.classList.remove('open-landscape');
+        statusMsg.textContent = 'تم اعتماد الفحص ومغادرة المريض بنجاح ✓';
+      });
+
+      // 10. التنقل والتحكم
+      const simState = { moveVec: { x: 0, y: 0 }, camVec: { x: 0, y: 0 }, camYaw: 0, camPitch: 0.32, firstPerson: false, keys: {} };
+      const roomBadge = document.getElementById('room-badge');
+      const navIds = ['btn-room-xray', 'btn-room-ct', 'btn-room-ct-ctrl', 'btn-room-waiting', 'btn-room-exterior'];
+
+      function setActiveNav(id) {
+        navIds.forEach(function (btnId) {
+          const el = document.getElementById(btnId);
+          if (el) el.classList.toggle('active', btnId === id);
+        });
+      }
+
+      document.getElementById('btn-room-xray').addEventListener('click', function () {
+        player.position.set(0, 0, -7.2);
+        simState.camYaw = 0;
+        setActiveNav('btn-room-xray');
+        roomBadge.textContent = 'الموقع: غرفة X-Ray';
+      });
+      document.getElementById('btn-room-ct').addEventListener('click', function () {
+        player.position.set(11, 0, -7.2);
+        simState.camYaw = 0;
+        setActiveNav('btn-room-ct');
+        roomBadge.textContent = 'الموقع: غرفة CT';
+      });
+      document.getElementById('btn-room-ct-ctrl').addEventListener('click', function () {
+        player.position.set(13.8, 0, -12.4);
+        simState.camYaw = 0;
+        setActiveNav('btn-room-ct-ctrl');
+        roomBadge.textContent = 'الموقع: غرفة تحكم CT';
+      });
+      document.getElementById('btn-room-waiting').addEventListener('click', function () {
+        player.position.set(4.3, 0, 3.5);
+        simState.camYaw = Math.PI;
+        setActiveNav('btn-room-waiting');
+        roomBadge.textContent = 'الموقع: صالة الانتظار';
+      });
+      document.getElementById('btn-room-exterior').addEventListener('click', function () {
+        player.position.set(4.3, 0, 19.0);
+        simState.camYaw = 0;
+        setActiveNav('btn-room-exterior');
+        roomBadge.textContent = 'الموقع: الساحة الخارجية';
+      });
+      document.getElementById('btn-cam-mode').addEventListener('click', function () {
+        simState.firstPerson = !simState.firstPerson;
+        this.textContent = simState.firstPerson ? '👁️ 1st Person' : '🎥 3rd 360°';
+      });
+      document.getElementById('btn-unstuck').addEventListener('click', function () {
+        player.position.set(0, 0, 1.8);
+        simState.camYaw = 0;
+        roomBadge.textContent = 'الموقع: الممر الرئيسي';
+      });
+
+      function bindStick(baseEl, knobEl, onMove, labelEl) {
+        let activeId = null;
+        const maxR = 36;
+        function update(cx, cy) {
+          const r = baseEl.getBoundingClientRect();
+          let dx = cx - (r.left + r.width / 2);
+          let dy = cy - (r.top + r.height / 2);
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+          knobEl.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+          onMove(dx / maxR, dy / maxR);
+          if (labelEl) labelEl.textContent = 'MOVE ' + Math.round(Math.min(100, (dist / maxR) * 100)) + '%';
+        }
+        baseEl.addEventListener('pointerdown', function (e) {
+          activeId = e.pointerId;
+          try { baseEl.setPointerCapture(e.pointerId); } catch (err) {}
+          update(e.clientX, e.clientY);
+        });
+        baseEl.addEventListener('pointermove', function (e) {
+          if (e.pointerId === activeId) update(e.clientX, e.clientY);
+        });
+        function reset(e) {
+          if (e.pointerId !== activeId) return;
+          activeId = null;
+          knobEl.style.transform = 'translate(0px,0px)';
+          onMove(0, 0);
+          if (labelEl) labelEl.textContent = 'MOVE 0%';
+        }
+        baseEl.addEventListener('pointerup', reset);
+        baseEl.addEventListener('pointercancel', reset);
+      }
+
+      bindStick(document.getElementById('move-base'), document.getElementById('move-knob'), function (x, y) {
+        simState.moveVec.x = x; simState.moveVec.y = y;
+      }, document.getElementById('move-label'));
+
+      bindStick(document.getElementById('cam-base'), document.getElementById('cam-knob'), function (x, y) {
+        simState.camVec.x = x; simState.camVec.y = y;
+      });
+
+      let dragging = false, lastX = 0, lastY = 0;
+      canvas.addEventListener('pointerdown', function (e) { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+      window.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        simState.camYaw -= (e.clientX - lastX) * 0.0065;
+        simState.camPitch = Math.max(0.08, Math.min(0.85, simState.camPitch + (e.clientY - lastY) * 0.0045));
+        lastX = e.clientX; lastY = e.clientY;
+      });
+      window.addEventListener('pointerup', function () { dragging = false; });
+      window.addEventListener('keydown', function (e) { simState.keys[e.code] = true; });
+      window.addEventListener('keyup', function (e) { simState.keys[e.code] = false; });
+
+      // 11. حلقة الريندر
+      window.addEventListener('resize', updateRendererSize);
+      updateRendererSize();
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const delta = Math.min(clock.getDelta(), 0.05);
+
+        simState.camYaw -= simState.camVec.x * 2.2 * delta;
+        if (simState.keys['ArrowLeft']) simState.camYaw += 2.0 * delta;
+        if (simState.keys['ArrowRight']) simState.camYaw -= 2.0 * delta;
+        simState.camPitch = Math.max(0.08, Math.min(0.85, simState.camPitch + simState.camVec.y * 1.4 * delta));
+
+        let mx = simState.moveVec.x;
+        let my = simState.moveVec.y;
+        if (simState.keys['KeyW'] || simState.keys['ArrowUp']) my -= 1;
+        if (simState.keys['KeyS'] || simState.keys['ArrowDown']) my += 1;
+        if (simState.keys['KeyA']) mx -= 1;
+        if (simState.keys['KeyD']) mx += 1;
+
+        const mag = Math.hypot(mx, my);
+        if (mag > 0.05) {
+          const nx = mx / Math.max(1, mag);
+          const ny = my / Math.max(1, mag);
+          const speed = 4.6 * Math.min(1, mag);
+          const sinY = Math.sin(simState.camYaw);
+          const cosY = Math.cos(simState.camYaw);
+          const moveX = (nx * cosY + ny * sinY) * speed * delta;
+          const moveZ = (-nx * sinY + ny * cosY) * speed * delta;
+          player.position.x += moveX;
+          player.position.z += moveZ;
+          player.rotation.y = Math.atan2(moveX, moveZ);
+        }
+
+        if (ctSim.isScanning) ctSim.innerRing.rotation.z += 5.5 * delta;
+        updateDoorsAndCollisions(player, 0.45);
+
+        if (simState.firstPerson) {
+          player.visible = false;
+          camera.position.set(player.position.x, 1.68, player.position.z);
+          camera.lookAt(
+            player.position.x - Math.sin(simState.camYaw) * 5,
+            1.65 - (simState.camPitch - 0.32) * 2.5,
+            player.position.z - Math.cos(simState.camYaw) * 5
+          );
+        } else {
+          player.visible = true;
+          const camDist = 4.6;
+          const horiz = Math.cos(simState.camPitch) * camDist;
+          camera.position.set(
+            player.position.x + Math.sin(simState.camYaw) * horiz,
+            1.6 + Math.sin(simState.camPitch) * 2.8,
+            player.position.z + Math.cos(simState.camYaw) * horiz
+          );
+          camera.lookAt(player.position.x, 1.35, player.position.z);
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    })();
+  </script>
+</body>
+</html>
